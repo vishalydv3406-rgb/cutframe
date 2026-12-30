@@ -8,6 +8,13 @@ async function diagnostic(){
  let key='cutframe:v3:'+crypto.randomUUID()
  try{
   log('Browser diagnostics · '+navigator.userAgent)
+  const batch=Array.from({length:600},(_,i)=>clip(i%pool.length))
+  let frames=0,handle,largest=0,last=performance.now()
+  function frame(t){frames++;largest=Math.max(largest,t-last);last=t;handle=requestAnimationFrame(frame)}
+  handle=requestAnimationFrame(frame)
+  const muted=await buildEdit(batch,parseEdit('Mute'))
+  cancelAnimationFrame(handle)
+  pass(muted.list.every(c=>!c.vol)&&batch.every(c=>c.vol===1),'600 clip gain changes · '+frames+' animation frames during planning · max observed frame gap '+largest.toFixed(1)+' ms')
   const ready=diagnosticStart
   log('Navigation to test start '+Math.round(ready)+' ms')
   let mime=['video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))

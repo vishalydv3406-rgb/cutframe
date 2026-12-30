@@ -55,7 +55,7 @@ async function wakeAudio(){
 async function toggle(rec=null){
  if(playing)return halt()
  if(pos>=total()-.02)seek(0)
- let token=++run;playing=true;play.textContent='Ⅱ'
+ let activeMs=0,token=++run;playing=true;play.textContent='Ⅱ'
  try{
  if(ctx)await wakeAudio()
  while(token===run){
@@ -70,19 +70,27 @@ async function toggle(rec=null){
  if(token!==run)break
  if(bed)await syncBed(pos)
  if(token!==run)break
- if(rec?.state==='inactive')rec.start(1000)
- else if(rec?.state==='paused')rec.resume()
  let begin=performance.now()
+ if(rec?.state==='inactive'){rec.start(1000);rec.didStart=true}
+ else if(rec?.state==='paused')rec.resume()
+ // Compare the running recorder clock with cumulative cut boundaries.
+ // Exclude time spent paused while the next source seeks and decodes.
+ const deadline=begin+1000*start(idx+1)-activeMs
  while(token===run){
+ if(rec&&performance.now()>=deadline)break
  let elapsed=v?(v.currentTime-c.a)/c.rate:offset+(performance.now()-begin)/1000
  pos=base+Math.max(0,Math.min(lengthOf(c),elapsed));draw()
- if(elapsed>=lengthOf(c)-.006||v?.ended||rec&&offset+(performance.now()-begin)/1000>=lengthOf(c))break
+ if(elapsed>=lengthOf(c)-.006||v?.ended||rec&&performance.now()>=deadline)break
  await new Promise(requestAnimationFrame)
  }
  if(token!==run)break
- if(rec?.state==="recording"&&idx<cuts.length-1)rec.pause()
+ if(rec?.state==="recording"){
+  activeMs+=performance.now()-begin
+  if(idx<cuts.length-1)rec.pause()
+  else rec.stop()
+ }
  v?.pause();b?.pause();pos=start(idx+1)
- if(idx===cuts.length-1){halt();draw();break}
+ if(idx===cuts.length-1){halt();if(!rec)draw();break}
  idx++;if(!recording){
  let blocks=tracks.querySelectorAll('.lane:nth-child(2) .block')
  blocks[idx-1]?.classList.remove('selected');blocks[idx]?.classList.add('selected')
@@ -287,6 +295,7 @@ async function record(shorts=false){
  try{
   await toggle(rec)
   if(rec.state!=='inactive'){rec.stop();await done}
+  else if(rec.didStart)await done
  }finally{stream.getVideoTracks()[0].stop()}
  if(pos<total()-.03)break
  let file=new Blob(parts,{type:rec.mimeType});if(!file.size)throw Error('No frames received. Keep the tab active.');results.push(file);expected.push(total())

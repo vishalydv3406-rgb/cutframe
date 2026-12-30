@@ -47,10 +47,10 @@ function removeTakes(list){
 }
 function candidateBroll(list,query){
  const eligible=pool.filter(a=>a.id!==list[0].id)
- const words=query.match(/[\p{L}\p{N}]{3,}/gu)||[]
+ const words=(query.match(/[\p{L}\p{N}]{3,}/gu)||[]).filter(w=>!['the','and','after','before','add','roll','insert','with','for','from','create','final','render','shorts'].includes(w))
  const ranked=eligible.map(a=>{
   const name=a.name.toLowerCase().replace(/\.[^.]+$/,'')
-  const score=words.reduce((s,w)=>s+(name.includes(w)?3:0),0)
+  const score=words.reduce((s,w)=>s+(name.split(/[^\p{L}\p{N}]+/u).includes(w)?3:0),0)
   return {id:a.id,score}
  }).sort((a,b)=>b.score-a.score)
  return ranked[0]?.id
