@@ -58,3 +58,7 @@ body header .logo{background:var(--l);border:0;padding:0;border-radius:0}
 .planLine:has(:disabled){color:var(--m)}
 #chips{margin-bottom:6px}
 #assistant>.wide{font-size:12px;color:var(--ai)}
+.matchPanel{margin:14px 0;padding:12px 14px;border:1px solid var(--b);border-radius:12px;background:#8881}
+.matchPanel input{width:78px;margin:0 8px 4px}
+#brief{min-height:65px;resize:vertical}
+#modelLog{overflow-wrap:anywhere}

@@ -1,0 +1,12 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict')
+const ctx=vm.createContext({})
+vm.runInContext(fs.readFileSync('match.js','utf8'),ctx)
+const {rankedWindows:rank,sampleScore:score}=ctx
+assert.ok(score([15,15,180,255],'blue','')>score([255,20,10,255],'blue',''))
+assert.ok(score([0,0,0,255],'opening','Opening story')>0)
+assert.equal(JSON.stringify(rank([[0,5],[5,10],[10,15]],[.3,.2,.9],7)),'[[0,2],[10,15]]')
+assert.throws(()=>rank([[0,1]],[NaN],1))
+assert.throws(()=>rank([[0,1]],[1],2))
+const ranges=rank(Array.from({length:96},(_,i)=>[i*112.5,(i+1)*112.5]),Array.from({length:96},(_,i)=>i%7),480)
+assert.equal(ranges.reduce((n,[a,b])=>n+b-a,0),480)
+console.log('PASS colour, transcript, invalid scores, chronological highlight selection and 480 s target')

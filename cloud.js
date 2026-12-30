@@ -1,6 +1,6 @@
 // This module does no networking until an explicit cloud action.
 const cloudHost='https://cutframe-render-v3406.onrender.com'
-let cloudTask=null,cloudBusy=false
+let cloudTask=null,cloudBusy=false,cancelCloudTransfer=false
 try{cloudTask=JSON.parse(sessionStorage.getItem('cf-render'))}catch{}
 function keepTask(task){
  cloudTask=task
@@ -23,8 +23,10 @@ function cloudInput(){
  if(bed||logoArt)throw Error('Remove browser-only master layers before cloud export.')
  const used=[...new Set(cuts.flatMap(c=>c.overlay==null?[c.id]:[c.id,c.overlay]))]
  const files=used.map(id=>pool[id].file)
- if(used.length>8||files.reduce((n,f)=>n+f.size,0)>64*1024**2||cuts.length>40||total()>60)throw Error('This edit exceeds the free cloud limits. Use Local queue.')
+ if(used.length>8||files.reduce((n,f)=>n+f.size,0)>256*1024**2||cuts.length>180||total()>480.001)throw Error('This edit exceeds the free cloud limits. Use Local queue.')
  const data={ratio:ratio.selectedIndex,shorts:delivery(cuts)?discoverShorts(cuts):[],media:used.map((id,i)=>({name:'source',duration:pool[id].duration,size:files[i].size,cues:pool[id].cues})),cuts:cuts.map(c=>({...c,id:used.indexOf(c.id),overlay:c.overlay==null?null:used.indexOf(c.overlay)}))}
+ if(data.media.reduce((n,m)=>n+m.cues.length,0)>1000)throw Error('More than 1,000 caption lines. Use local FFmpeg.')
+ if(cuts.some(c=>c.b-c.a<.04))throw Error('Merge cuts shorter than 40 milliseconds before cloud rendering.')
  return {data,files}
 }
 async function cloudSample(){
@@ -50,27 +52,37 @@ async function uploadCloud(test,log){
  const input=test?await cloudSample():cloudInput()
  const signature=await fingerprint(input)
  if(cloudTask&&cloudTask.signature!==signature)throw Error('The source files or timeline changed. Restore the original edit or delete the pending job.')
- if(!cloudTask)keepTask({...await remoteCall('','POST',JSON.stringify(input.data)),signature,test,shorts:input.data.shorts?.length||0})
+ if(!cloudTask){
+  log('Connecting to the Singapore queue…')
+  keepTask({...await remoteCall('','POST',JSON.stringify(input.data)),signature,test,shorts:input.data.shorts?.length||0})
+ }
  const state=await remoteCall()
  if(state.state!=='uploading')return
  for(const [i,file] of input.files.entries()){
   let at=state.offsets[i]
   while(at<file.size){
+   if(cancelCloudTransfer)throw Error('Upload paused. Resume with the same files or delete this job.')
    log('Uploading source '+(i+1)+' of '+input.files.length+' · '+Math.floor(100*at/file.size)+'%')
    at=(await remoteCall('/'+i+'?offset='+at,'PUT',file.slice(at,at+4194304))).offset
   }
  }
+ if(cancelCloudTransfer)throw Error('Upload paused. Resume to submit.')
  await remoteCall('/submit','POST','{}')
 }
 function cloudPanel(){
- popup('<h3>Cloud render · optional</h3><p>Render · Singapore · free shared queue</p><p>Uploading sends the complete source files used by this edit, including unused sections, source captions and edit settings. Keep this tab open for access. Jobs expire after about 30 minutes and can disappear on restart. Delete your job when finished.</p><p class="note">720p · 60 s output · 8 sources · 64 MiB total · 40 cuts · 150 captions. A cold start may take a minute. Use local FFmpeg for private or longer footage.</p><p id="cloudLog" role="status"></p><div id="cloudActions" class="tools"></div>')
+ popup('<h3>Cloud render · optional</h3><p>Render · Singapore · free shared queue</p><p>Uploading sends the complete source files used by this edit, including unused sections, source captions and edit settings. Keep this tab open for access. Uploads and queued jobs expire after about 30 minutes. Finished files expire 30 minutes after rendering. Restarts can remove jobs earlier. Delete your job when finished.</p><p class="note">720p · up to 8 minutes · 8 sources · 256 MiB total · 180 cuts · 1,000 captions. Renders stop after 40 minutes. A cold start may take a minute. Use local FFmpeg for private or longer footage.</p><p id="cloudLog" role="status"></p><div id="cloudActions" class="tools"></div>')
  const box=$('cloudActions'),log=t=>$('cloudLog')&&($('cloudLog').textContent=t)
  const active=()=>box.isConnected&&modal.open
  function action(label,fn){
   const b=document.createElement('button');b.textContent=label;box.append(b)
   b.onclick=async()=>{
    if(cloudBusy)return
-   cloudBusy=true;box.replaceChildren();log('Working…')
+   cloudBusy=true;cancelCloudTransfer=false;box.replaceChildren();log('Working…')
+   if(label==='Upload edit and render'||label==='Resume upload'){
+    const pause=document.createElement('button');pause.textContent='Pause transfer'
+    pause.onclick=()=>{cancelCloudTransfer=true;pause.disabled=true;log('Pausing after this chunk…')}
+    box.append(pause)
+   }
    try{await fn();if(active())log(cloudTask?'Checking job…':'Deleted.')}
    catch(e){if(active())log(e.message)}
    finally{cloudBusy=false;if(active())show()}
@@ -88,6 +100,16 @@ function cloudPanel(){
    return
   }
   if(state==='complete'){
+   action('Preview master',async()=>{
+    const blob=await remoteCall('/file', 'GET', null, true)
+    if(!active())return
+    const video=document.createElement('video')
+    video.controls=true;video.style.width='100%';video.src=URL.createObjectURL(blob)
+    const old=modal.querySelector('video')
+    if(old){old.pause();URL.revokeObjectURL(old.src);old.remove()}
+    modal.append(video)
+    modal.addEventListener('close',()=>{video.pause();URL.revokeObjectURL(video.src);video.remove()},{once:true})
+   })
    for(let i=0;i<=cloudTask.shorts;i++)action(i?'Save Short '+i:'Save MP4',async()=>save(await remoteCall('/file?short='+i,'GET',null,true),'cutframe-'+i+'.mp4'))
   }
   if(state==='uploading'&&!cloudTask.test)action('Resume upload',()=>uploadCloud(false,log))
@@ -95,6 +117,8 @@ function cloudPanel(){
   action('Cancel and delete',async()=>{
    let r=await remoteCall('','DELETE')
    while(r.stopping){await new Promise(ok=>setTimeout(ok,1000));r=await remoteCall('','DELETE')}
+   const v=modal.querySelector('video')
+   if(v){v.pause();URL.revokeObjectURL(v.src);v.remove()}
    keepTask(null)
   })
   if(!state||['queued','rendering'].includes(state))pending=setTimeout(refresh,2300)
@@ -105,7 +129,8 @@ function cloudPanel(){
   try{
    const data=await remoteCall()
    if(!active()||id!==cloudTask?.id||cloudBusy)return
-   log((cloudTask.test?'Synthetic test · ':'')+data.state+' · '+data.done+'/'+data.total+' clips '+data.error)
+   const times=[data.queueSeconds!=null?'Wait '+data.queueSeconds+' s':'',data.renderSeconds!=null?'Processing '+data.renderSeconds+' s':'',data.expires?'Expires around '+new Date(data.expires*1000).toLocaleTimeString():''].filter(Boolean)
+   log((cloudTask.test?'Synthetic test · ':'')+data.state+' · '+data.done+'/'+data.total+' clips '+data.error+' · '+times.join(' · '))
    show(data.state)
   }catch(e){if(active()){log(e.message);show('error')}}
  }

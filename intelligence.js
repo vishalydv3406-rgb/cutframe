@@ -4,12 +4,13 @@ async function workstation(path,data){
  return path==='art'?r.blob():r.json()
 }
 function modelPanel(){
- popup('<h3>Vision & motion</h3><p class="note">Motion cards render on this device from text and shapes. Local vision sends up to 12 stills and caption excerpts to your configured Ollama service. Local image generation uses Stable Diffusion WebUI.</p><textarea class="wide" id="brief" aria-label="Creative direction" maxlength="900"></textarea><p><button id="visionPlan">Review vision cut</button><button id="generateImage">Generate image clip</button></p><label>Motion card style <select id="motionStyle"><option>Orbit</option><option>Sunrise</option><option>Blueprint</option></select></label><button class="accent" id="motionClip">Create 4 s clip</button><p id="modelLog" role="status"></p><a href="https://github.com/vishalydv3406-rgb/cutframe/blob/main/docs/ADVANCED.md" target="_blank" rel="noopener">Setup and limitations ↗</a>')
- const log=$('modelLog'),buttons=['visionPlan','generateImage','motionClip'].map($)
- $('brief').value=promptBox.value
+ popup('<h3>Vision & motion</h3><p class="note">Motion cards render on this device from text and shapes. Local vision sends up to 12 stills and caption excerpts to your configured Ollama service. Local image generation uses Stable Diffusion WebUI.</p><textarea class="wide" id="brief" aria-label="Creative direction" maxlength="900"></textarea><div class="matchPanel"><label>Target length in seconds <input type="number" step=".1" min=".1" id="matchLength"></label><button class="accent" id="colorMatch">Match offline</button><p class="note">Describe a visual subject, such as “blue mountains”. Offline matching uses colour, detail and captions. Optional AI downloads model files from Hugging Face and code from jsDelivr. Media is processed in your browser. Allow a few hundred MB and keep this panel open.</p><button id="clipMatch">Download & match with CLIP</button><button id="localTitle">Download & write a title</button></div><p><button id="visionPlan">Use Ollama</button><button id="generateImage">Use Stable Diffusion</button></p><label>Motion card style <select id="motionStyle"><option>Orbit</option><option>Sunrise</option><option>Blueprint</option></select></label><button class="accent" id="motionClip">Create 4 s clip</button><p id="modelLog" role="status"></p><a href="https://github.com/vishalydv3406-rgb/cutframe/blob/main/docs/ADVANCED.md" target="_blank" rel="noopener">Setup and limitations ↗</a>')
+ const log=$('modelLog'),buttons=['visionPlan','generateImage','motionClip','colorMatch','clipMatch','localTitle'].map($)
+ $('brief').value=demo?'blue mountains':promptBox.value
+ $('matchLength').value=Math.max(.1,Math.min(480,Math.floor(total()*4)/10))
  const idle=busy=>buttons.forEach((b,i)=>b.disabled=busy||i<2&&!onWorkstation)
  idle(false)
- if(!onWorkstation)log.textContent='Vision and diffusion require the local workstation. Motion cards are available here.'
+ if(!onWorkstation)log.textContent='Ollama and Stable Diffusion require a local workstation. Browser models and motion cards are available here.'
  async function launch(fn){
   const text=$('brief').value.trim()
   if(!text)return
@@ -23,6 +24,7 @@ function modelPanel(){
   try{if(log.isConnected&&modal.open)await motionCard(text,log,bitmap)}finally{bitmap.close()}
  })
  buttons[2].onclick=()=>launch(motionCard)
+ for(const [i,m] of ['offline','clip','llm'].entries())buttons[i+3].onclick=()=>launch((t,l)=>browserMatch(t,l,m))
 }
 async function visionEdit(prompt,log){
  const shots=[],windows=[],n=Math.min(12,Math.max(1,Math.floor(total()/3)))
