@@ -80,7 +80,15 @@ function discoverShorts(list){
 function delivery(list){return list.some(c=>c.followUp===3)}
 async function changeClips(list,apply){
  for(let i=0;i<list.length;i++){
-  if(i&&i%32===0)await new Promise(done=>setTimeout(done,0))
+  if(i&&i%32===0){
+   if(i%128===0&&typeof requestAnimationFrame==='function'&&!document.hidden){
+    if($('app').inert)msg('Preparing clip '+(i+1)+' of '+list.length+'…')
+    await new Promise(done=>{
+     const frame=requestAnimationFrame(()=>{clearTimeout(timeout);done()})
+     const timeout=setTimeout(()=>{cancelAnimationFrame(frame);done()},150)
+    })
+   }else await new Promise(done=>setTimeout(done,0))
+  }
   apply(list[i],i)
  }
 }

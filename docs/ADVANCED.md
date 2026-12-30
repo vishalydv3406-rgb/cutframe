@@ -29,3 +29,7 @@ For a local transport test set CUTFRAME_SSH_WORKERS=loopback and run python test
 ## Verification
 
 Run node test.cjs, node tests/director.cjs, python tests/queue_test.py, python tests/cloud_test.py, python tests/voices_test.py and python tests/intelligence_test.py. Open [frame diagnostics](https://vishalydv3406-rgb.github.io/cutframe/#frames) for the WebCodecs round trip or [recording diagnostics](https://vishalydv3406-rgb.github.io/cutframe/#check) for MediaRecorder. Both use generated test media and temporary browser storage.
+
+### Observed end-to-end results
+
+On the public Pages site, Chrome generated an audio/video test source, imported and split it, restored the draft, applied and undid a plan, encoded a frame-by-frame WebM and reopened it for playback. The 1280×720 result measured 2.00 s against 2.00 s expected. A generated motion card imported at 4.00 s. The live Render job accepted a separate synthetic clip, finished, served a download and confirmed deletion. Run node tests/webm.cjs for an independent FFprobe check of the WebM writer with 60 VP8 frames over 2 seconds. These are short tests, not a long-form performance guarantee.

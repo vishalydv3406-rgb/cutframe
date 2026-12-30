@@ -101,7 +101,7 @@ async function toggle(rec=null){
 }
 function render(){
  undo.disabled=!past.length;redo.disabled=!future.length
- $('status').textContent=cuts.length+' clips　·　'+total().toFixed(2)+' s　·　'+view.width+' × '+view.height
+ $('status').textContent=cuts.length+(cuts.length===1?' clip　·　':' clips　·　')+total().toFixed(2)+' s　·　'+view.width+' × '+view.height
  let a=pool[cuts[idx].id];info.textContent=a.name+' · '+a.cues.length+' cues'
  tracks.style.width=mag*100+'%';tracks.innerHTML='<div id="scale"></div><div id="needle"></div>'
  for(let i=0;i<=8;i++){let l=document.createElement('span');l.textContent=stamp(total()*i/8);$('scale').append(l)}
@@ -177,7 +177,7 @@ async function ingest(list,replace=false){
  pool.push(...added);binView()
  let append=()=>added.forEach(a=>cuts.push(clip(a.id)))
  if(cuts.length)edit(append,cuts.length);else{append();seek(0)}
- msg('Imported '+added.length+' videos. Load an SRT to edit by spoken phrases or remove pauses.')
+ msg('Imported '+added.length+(added.length===1?' video':' videos')+'. Load an SRT to edit by spoken phrases or remove pauses.')
  if(!replace)await keepFiles();return true
  }finally{importing=false;files.value='';$('app').inert=false}
 }

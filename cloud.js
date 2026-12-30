@@ -76,7 +76,9 @@ function cloudPanel(){
    finally{cloudBusy=false;if(active())show()}
   }
  }
+ let pending
  function show(state){
+  clearTimeout(pending)
   if(!active())return
   box.replaceChildren()
   if(cloudBusy){log('A transfer is running. Reopen this panel after it finishes.');return}
@@ -89,13 +91,13 @@ function cloudPanel(){
    for(let i=0;i<=cloudTask.shorts;i++)action(i?'Save Short '+i:'Save MP4',async()=>save(await remoteCall('/file?short='+i,'GET',null,true),'cutframe-'+i+'.mp4'))
   }
   if(state==='uploading'&&!cloudTask.test)action('Resume upload',()=>uploadCloud(false,log))
-  action('Check status',async()=>{})
+  const update=document.createElement('button');update.textContent='Check status';update.onclick=refresh;box.append(update)
   action('Cancel and delete',async()=>{
    let r=await remoteCall('','DELETE')
    while(r.stopping){await new Promise(ok=>setTimeout(ok,1000));r=await remoteCall('','DELETE')}
    keepTask(null)
   })
-  if(!state||['queued','rendering'].includes(state))setTimeout(refresh,2300)
+  if(!state||['queued','rendering'].includes(state))pending=setTimeout(refresh,2300)
  }
  async function refresh(){
   if(!active()||!cloudTask||cloudBusy)return

@@ -15,6 +15,7 @@ async function diagnostic(){
   const muted=await buildEdit(batch,parseEdit('Mute'))
   cancelAnimationFrame(handle)
   pass(muted.list.every(c=>!c.vol)&&batch.every(c=>c.vol===1),'600 clip gain changes · '+frames+' animation frames during planning · max observed frame gap '+largest.toFixed(1)+' ms')
+  if(!frames)log('No frame callbacks observed. Repeat with this tab visible.')
   const ready=diagnosticStart
   log('Navigation to test start '+Math.round(ready)+' ms')
   let mime=['video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))
@@ -61,7 +62,7 @@ async function diagnostic(){
   await probe.play();await new Promise(ok=>setTimeout(ok,250));pass(probe.currentTime>0,'Playback advances')
   probe.pause();URL.revokeObjectURL(probe.src)
   pass(drift<=Math.max(.15,duration*.005)&&probe.duration>=duration*.9,'Absolute timing error '+drift.toFixed(3)+' s')
-  log('DONE · Reload without #check to edit.')
+  log('DONE · Open the main editor to start a project.')
  }catch(e){log('FAILED '+e.message+' '+e.stack)}
  finally{projectId='';remember=false;localStorage.removeItem(key);await vault(key,'delete').catch(()=>{});if(modal.open)modal.close()}
 }
