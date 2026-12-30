@@ -8,7 +8,7 @@ async function diagnostic(){
  let key='cutframe:v3:'+crypto.randomUUID()
  try{
   log('Browser diagnostics · '+navigator.userAgent)
-  const ready=performance.now()
+  const ready=diagnosticStart
   log('Navigation to test start '+Math.round(ready)+' ms')
   let mime=['video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))
   let stream=view.captureStream(30),rec=new MediaRecorder(stream,{mimeType:mime}),chunks=[]
@@ -44,4 +44,10 @@ async function diagnostic(){
  }catch(e){log('FAILED '+e.message+' '+e.stack)}
  finally{projectId='';remember=false;localStorage.removeItem(key);await vault(key,'delete').catch(()=>{});if(modal.open)modal.close()}
 }
-if(location.hash==='#check')diagnostic()
+const diagnosticStart=performance.now()
+if(location.hash==='#check'){
+ const launch=document.createElement('button')
+ launch.className='accent';launch.textContent='Start browser test';launch.onclick=async()=>{
+  launch.remove();ctx=new AudioContext();await wakeAudio();await diagnostic()
+ };document.body.prepend(launch)
+}

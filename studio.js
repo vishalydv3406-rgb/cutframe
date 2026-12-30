@@ -46,12 +46,18 @@ function seek(t,light=false){
  if(a.v){a.v.currentTime=Math.min(c.b,c.a+dt*c.rate);if(o)o.bv.currentTime=Math.min(o.duration,dt+c.offset)}
  if(!light||last!==idx)render();draw()
 }
+async function wakeAudio(){
+ if(ctx.state==='running')return
+ let timer
+ try{await Promise.race([ctx.resume(),new Promise((_,fail)=>{timer=setTimeout(()=>fail(Error('Click Play to enable browser audio, then retry.')),4000)})])}
+ finally{clearTimeout(timer)}
+}
 async function toggle(){
  if(playing)return halt()
  if(pos>=total()-.02)seek(0)
  let token=++run;playing=true;play.textContent='Ⅱ'
- if(ctx)await ctx.resume()
  try{
+ if(ctx)await wakeAudio()
  while(token===run){
  let c=cuts[idx],v=pool[c.id].v,b=pool[c.overlay]?.bv,base=start(idx),offset=pos-base
  if(v){
@@ -237,15 +243,16 @@ function project(){
 function exportsMenu(){
  const mp4=window.MediaRecorder?.isTypeSupported('video/mp4')
  const webm=window.MediaRecorder?.isTypeSupported('video/webm')
- if(!mp4&&!webm)return popup('<h3>Video export</h3>This browser cannot record in MP4 or WebM. Try desktop Chrome or use the offline renderer. <button onclick="captionsFile()">Export SRT</button>')
- popup('<h3>Export video</h3>Record in real time. Keep this tab visible. For long projects, use Projects → Import / export JSON and render offline with FFmpeg.<p><select aria-label="Resolution" id="resolution"><option value="1">720p</option><option value="1.5">1080p</option></select><select aria-label="File format" id="format">'+(webm?'<option>WebM</option>':'')+''+(mp4?'<option>MP4</option>':'')+'</select></p><p><button onclick="captionsFile()">Export SRT</button><button class="accent" onclick="record()">Render video</button><button onclick="record(true)">3 vertical Shorts</button></p><small>Shorts use consecutive thirds, up to 60 seconds each. Save the three files after rendering.</small>')
+ if(!mp4&&!webm)return popup('<h3>Video export</h3>This browser cannot record in MP4 or WebM. Try desktop Chrome or use the offline renderer. <button onclick="captionsFile()">Export SRT</button><button onclick="queuePanel()">Local queue</button>')
+ popup('<h3>Export video</h3>Record in real time. Keep this tab visible. For long projects, use Projects → Import / export JSON and render offline with FFmpeg.<p><select aria-label="Resolution" id="resolution"><option value="1">720p</option><option value="1.5">1080p</option></select><select aria-label="File format" id="format">'+(webm?'<option>WebM</option>':'')+''+(mp4?'<option>MP4</option>':'')+'</select></p><p><button onclick="captionsFile()">Export SRT</button><button onclick="queuePanel()">Local queue</button><button class="accent" onclick="record()">Render video</button><button onclick="record(true)">3 vertical Shorts</button></p><small>Shorts use consecutive thirds, up to 60 seconds each. Save the three files after rendering.</small>')
 }
 async function record(shorts=false){
  let scale=+$('resolution').value,ext=$('format').value.toLowerCase(),previous=pos
- modal.close();let old=cuts,r=ratio.selectedIndex,t=total(),results=[]
+ modal.close();let tokenBefore=run,old=cuts,r=ratio.selectedIndex,t=total(),results=[]
  recording=true;$('app').inert=true;$('stop').hidden=false
  try{
- if(ctx)await ctx.resume()
+ if(ctx)await wakeAudio()
+ if(run!==tokenBefore)return
  if(shorts)ratio.selectedIndex=1
  aspect();view.width*=scale;view.height*=scale
  for(let i=0;i<(shorts?3:1);i++){
