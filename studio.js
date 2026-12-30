@@ -34,19 +34,23 @@ function draw(){
  if(v.readyState>=2){let z=(w<h?Math.max:Math.min)(w/v.videoWidth,h/v.videoHeight),x=v.videoWidth*z,y=v.videoHeight*z;g.drawImage(v,(w-x)/2,(h-y)/2,x,y)}
  }
  let line=c.text||a.cues.find(q=>q.a<=c.a+t*c.rate&&q.b>c.a+t*c.rate)?.text
- if(line){g.font='bold '+Math.round(Math.min(w,h)*.047)+'px Arial';g.textAlign='center';let width=Math.min(w*.9,g.measureText(line).width+38);g.fillStyle='#000b';g.fillRect((w-width)/2,h*.85-38,width,58);g.fillStyle='white';g.fillText(line,w/2,h*.85+2,width-20)}
+ if(line){g.font='bold '+Math.round(Math.min(w,h)*.047)+'px Arial';g.textAlign='center';let lines=[''],lh=Math.min(w,h)*.066
+ for(let word of line.split(/\s+/)){let i=lines.length-1;if(lines[i]&&g.measureText(lines[i]+' '+word).width>w*.82)lines.push(word);else lines[i]=(lines[i]+' '+word).trim()}
+ lines.forEach((line,i)=>{let width=Math.min(w*.9,g.measureText(line).width+38),y=h*.87-(lines.length-i-1)*lh;g.fillStyle='#000b';g.fillRect((w-width)/2,y-lh*.8,width,lh);g.fillStyle='white';g.fillText(line,w/2,y,width-20)})}
+ $('scrub').value=pos/total()*10000
+ if(recording)$('stop').textContent='Cancel export · '+Math.floor(pos/total()*100)+'%'
  $('time').textContent=stamp(pos)+' / '+stamp(total());$('needle').style.left=pos/total()*100+'%'
 }
 function halt(){
  playing=false;run++;play.textContent='▶︎'
  for(let a of pool){a.v?.pause();a.bv?.pause()}
 }
-function seek(t){
- halt();pos=Math.min(total(),Math.max(0,t));idx=0
- while(idx<cuts.length-1&&start(idx+1)<=pos+.00001)idx++
+function seek(t,light=false){
+ let last=idx;halt();pos=Math.min(total(),Math.max(0,t));idx=0
+ let boundary=0;while(idx<cuts.length-1&&boundary+lengthOf(cuts[idx])<=pos+.00001){boundary+=lengthOf(cuts[idx]);idx++}
  let c=cuts[idx],a=pool[c.id],o=pool[c.overlay],dt=pos-start(idx)
  if(a.v){a.v.currentTime=Math.min(c.b,c.a+dt*c.rate);if(o)o.bv.currentTime=Math.min(o.duration,dt+c.offset)}
- render();draw()
+ if(!light||last!==idx)render();draw()
 }
 async function toggle(){
  if(playing)return halt()
@@ -73,7 +77,7 @@ async function toggle(){
  if(token!==run)break
  v?.pause();b?.pause();pos=start(idx+1)
  if(idx===cuts.length-1){halt();draw();break}
- idx++;render()
+ idx++;if(!recording)render()
  }
  }catch(e){if(token===run){halt();msg(e.message)}}
 }
@@ -84,6 +88,7 @@ function render(){
  tracks.style.width=mag*100+'%';tracks.innerHTML='<div id="scale"></div><div id="needle"></div>'
  for(let i=0;i<=8;i++){let l=document.createElement('span');l.textContent=stamp(total()*i/8);$('scale').append(l)}
  $('scale').onclick=e=>seek((e.clientX-tracks.getBoundingClientRect().left)/tracks.clientWidth*total())
+ const fullDuration=total()
  for(let j=0;j<4;j++){
  let lane=document.createElement('div');lane.className='lane';tracks.insertBefore(lane,$('needle'))
  cuts.forEach((c,i)=>{
@@ -92,6 +97,7 @@ function render(){
  d.style.width=100*lengthOf(c)/total()+'%'
  if(!j)d.style.backgroundImage='linear-gradient(#0009,transparent),url('+a.pic+')'
  d.textContent=[a.name+(c.rate!==1?' ×'+c.rate:''),o?.name||'＋',c.vol?(demo?'Silent demo':'Audio ×'+c.vol):'Muted',c.text||(a.cues.length?'SRT':'＋')][j]
+ if(j===2&&!recording)waveform(d,c)
  d.title=d.textContent;d.onclick=e=>{
  let t=(e.clientX-tracks.getBoundingClientRect().left)/tracks.clientWidth*total()
  seek(Math.max(start(i),Math.min(t,start(i+1)-.001)))
@@ -104,9 +110,9 @@ function render(){
  }
 }
 function edit(fn,i=idx){
- halt();past.push(clone(cuts));if(past.length>60)past.shift();future=[];fn();seek(start(Math.max(0,Math.min(i,cuts.length-1))))
+ halt();past.push(clone(cuts));if(past.length>60)past.shift();future=[];fn();seek(start(Math.max(0,Math.min(i,cuts.length-1))));autosave()
 }
-function historyStep(from,to){if(from.length){to.push(clone(cuts));cuts=from.pop();seek(0);msg('Timeline restored · '+total().toFixed(2)+' seconds')}}
+function historyStep(from,to){if(from.length){to.push(clone(cuts));cuts=from.pop();seek(0);autosave();msg('Timeline restored · '+total().toFixed(2)+' seconds')}}
 function slice(c,t,d){return {...c,a:c.a+t*c.rate,b:Math.min(c.b,c.a+(t+d)*c.rate),offset:c.offset+t}}
 function split(){
  let c=cuts[idx],t=pos-start(idx),d=lengthOf(c)
@@ -142,12 +148,12 @@ async function ingest(list){
  try{await new Promise((ok,no)=>{v.onloadeddata=ok;v.onerror=no})
  if(!Number.isFinite(v.duration)||!v.videoWidth)throw Error()
  let bv=v.cloneNode();bv.muted=true;let gain=ctx.createGain();ctx.createMediaElementSource(v).connect(gain);gain.connect(ctx.destination);gain.connect(bus)
- let a={name:file.name,duration:v.duration,v,bv,gain,cues:[],id:(demo?0:pool.length)+added.length}
- v.onseeked=bv.onseeked=()=>{if(!playing)draw()};thumb(a);added.push(a)
+ let a={file,name:file.name,duration:v.duration,v,bv,gain,cues:[],id:(demo?0:pool.length)+added.length}
+ v.onseeked=bv.onseeked=()=>{if(!playing&&pool.includes(a))draw()};thumb(a);added.push(a)
  }catch{URL.revokeObjectURL(v.src);alert('Cannot read '+file.name+'. Try H.264 MP4.')}
  }
  if(!added.length)return
- if(demo){cuts=[];pool=[];past=[];future=[];demo=false;mode.textContent='Local footage';$('title').textContent='My edit';hint.textContent='Hover to append or overlay footage. Save your timeline from Project before closing.'}
+ if(demo){projectId=projectName="";$("session").textContent="Local session";cuts=[];pool=[];past=[];future=[];demo=false;mode.textContent='Local footage';$('title').textContent='My edit';hint.textContent='Hover to append or overlay footage. Save your timeline from Project before closing.'}
  pool.push(...added);binView()
  let append=()=>added.forEach(a=>cuts.push(clip(a.id)))
  if(cuts.length)edit(append,cuts.length);else{append();seek(0)}
@@ -161,7 +167,7 @@ srt.onchange=async()=>{
  let m=p.match(/([\d:,.]+) --> ([\d:,.]+).*\n([\s\S]+)/)
  return m&&sec(m[2])>sec(m[1])?[{a:sec(m[1]),b:sec(m[2]),text:m[3].replace(/\s+/g,' ').trim()}]:[]
  })
- if(cues.length)a.cues=cues
+ if(cues.length){a.cues=cues;autosave()}
  srt.value='';render();draw();msg(cues.length+' timed captions read. Try “remove pauses” or “remove repeated takes”.')
 }
 function range(list,begin,end){
@@ -189,7 +195,7 @@ async function highlights(list,target){
  let a=pool[c.id],v=a.bv,prev
  for(let t=0;t<lengthOf(c);t+=step){
  if(v){msg('Sampling scenes · '+Math.round(100*(base+t)/total())+'%')
- await new Promise(ok=>{let timer=setTimeout(ok,1500);v.onseeked=()=>{clearTimeout(timer);ok()};v.currentTime=c.a+t*c.rate})
+ if(v.readyState<2||Math.abs(v.currentTime-c.a-t*c.rate)>.001)await new Promise(ok=>{let timer=setTimeout(ok,1500);v.onseeked=()=>{clearTimeout(timer);ok()};v.currentTime=c.a+t*c.rate})
  p.drawImage(v,0,0,24,14)
  }else p.drawImage(a.art,0,0,24,14)
  let d=p.getImageData(0,0,24,14).data,sum=0
@@ -198,7 +204,7 @@ async function highlights(list,target){
  let sub=a.cues.filter(q=>q.a<c.a+(t+step)*c.rate&&q.b>c.a+t*c.rate).map(q=>q.text).join(' ')
  samples.push({t:base+t,d:Math.min(step,lengthOf(c)-t),score:sum/336+Math.min(45,sub.length*.5),sub})
  }
- if(v)v.onseeked=()=>{if(!playing)draw()}
+ if(v)v.onseeked=()=>{if(!playing&&pool.includes(a))draw()}
  base+=lengthOf(c)
  }
  let chosen=await new Promise((ok,no)=>{
@@ -206,71 +212,71 @@ async function highlights(list,target){
  })
  return chosen.flatMap(s=>range(list,s.t,s.t+s.d))
 }
-async function agent(raw){
- if(importing||recording)return
- halt();let q=raw.toLowerCase(),n=q.match(/(\d+(?:\.\d+)?)\s*-?\s*(min|sec|s\b|m\b)/),list=clone(cuts),before=total(),why=''
- try{
- if(/hook|intro|opening/.test(q)){list=[...range(list,0,15).map(c=>({...c,rate:Math.min(4,c.rate*1.5)})),...range(list,15,Infinity)];why='Sped up the opening 15 seconds by up to 1.5×.'}
- else if(/pause|repeat|silence/.test(q)){
- if(!pool.some(a=>a.cues.length))return msg('Load an SRT transcript for your footage first.')
- list=spoken(list,/repeat/.test(q));why='Kept transcript segments'+(/repeat/.test(q)?' and dropped repeated lines.':'.')
- }
- else if(/mute/.test(q)){list.forEach(c=>c.vol=q.includes('unmute')?1:0);why='Updated timeline audio.'}
- else if(/b-roll|broll/.test(q)){if(pool.length<2)return msg('Import another video for B-roll.');list[idx].overlay=pool.find(a=>a.id!==list[idx].id&&q.includes(a.name.split('.')[0].toLowerCase()))?.id??(list[idx].id+1)%pool.length;list[idx].offset=0;why='Added B-roll to the selected clip.'}
- else if(n){
- let target=+n[1]*(n[2][0]==='m'?60:1)
- if(target<.1||target>=before)return msg('Choose a shorter duration than '+before.toFixed(2)+' seconds.')
- $('app').inert=true;list=await highlights(list,target);why='Ranked scenes by visual change, contrast and available transcript cues. Kept highlights in source order.'
- }else return msg('Try “Make a 20-second cut”, “Make the hook faster”, “Add B-roll”, “Mute”, or “Remove pauses” with SRT.')
- if(!list.length)return msg('No matching segments. Your edit is unchanged.')
- edit(()=>cuts=list,0);msg('✓ '+why+'\n'+before.toFixed(2)+' s → '+total().toFixed(2)+' s · '+cuts.length+' clips')
- }catch(e){msg(e.message)}finally{$('app').inert=false}
-}
-ask.onsubmit=e=>{e.preventDefault();agent(promptBox.value)}
-for(let label of ['Faster hook','15-second cut','Add B-roll','Remove pauses']){
- let b=document.createElement('button');b.className='chip';b.textContent=label;b.onclick=()=>{promptBox.value=label;agent(label)};chips.append(b)
+ask.onsubmit=e=>{e.preventDefault();plan(promptBox.value)}
+for(let label of ['Faster hook','15-second cut','Add B-roll','Remove pauses','Normalize audio','Remove repeats']){
+ let b=document.createElement('button');b.className='chip';b.textContent=label;b.onclick=()=>{promptBox.value=label;plan(label)};chips.append(b)
 }
 function save(blob,name){
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
+function restore(p,key=''){
+ if(p.demo!==demo||p.media.length!==pool.length||p.media.some((a,i)=>!Number.isFinite(a.duration)||a.name!==pool[i].name||Math.abs(a.duration-pool[i].duration)>.1||!Array.isArray(a.cues)||a.cues.some(q=>typeof q.text!=='string'||!Number.isFinite(q.a)||!Number.isFinite(q.b)||q.b<=q.a||q.a<0))||!Array.isArray(p.cuts)||!p.cuts.length||![0,1,2].includes(p.ratio)||p.cuts.some(c=>!Number.isInteger(c.id)||!pool[c.id]||![c.a,c.b,c.rate,c.vol,c.offset].every(Number.isFinite)||c.a<0||c.b<=c.a||c.b>pool[c.id].duration+.001||c.rate<.25||c.rate>4||c.vol<0||c.vol>2||c.offset<0||typeof c.text!=='string'||c.overlay!==null&&(!Number.isInteger(c.overlay)||!pool[c.overlay])))throw Error()
+ modal.close();halt();projectId=key;projectName=typeof p.name==='string'&&p.name?p.name:'My edit'
+ $('title').textContent=projectName;$('session').textContent=key?'✓ Saved locally':'Local session'
+ p.media.forEach((a,i)=>pool[i].cues=a.cues);ratio.selectedIndex=p.ratio
+ past=[];future=[];cuts=p.cuts;seek(0);aspect();msg('Restored '+projectName)
+}
 function project(){
  popup('<h3>Project</h3>Save edit decisions and captions locally. Original video files stay separate. To restore, import the same sources in the same order first.<p><button id="saveJson">Save timeline</button><button onclick="loadJson.click()">Restore timeline</button><input id="loadJson" type="file" accept=".json" hidden></p><a href="https://github.com/vishalydv3406-rgb/cutframe" target="_blank" rel="noopener">FFmpeg + Whisper guide ↗</a>')
- saveJson.onclick=()=>save(new Blob([JSON.stringify({demo,media:pool.map(({name,duration,cues})=>({name,duration,cues})),cuts,ratio:ratio.selectedIndex})]),'project.cut.json')
+ saveJson.onclick=()=>save(new Blob([JSON.stringify(snapshot())]),'project.cut.json')
  loadJson.onchange=async()=>{try{
  let p=JSON.parse(await loadJson.files[0].text())
- if(p.demo!==demo||p.media.length!==pool.length||p.media.some((a,i)=>a.name!==pool[i].name||Math.abs(a.duration-pool[i].duration)>.1||!Array.isArray(a.cues)||a.cues.some(q=>typeof q.text!=='string'))||!Array.isArray(p.cuts)||!p.cuts.length||![0,1,2].includes(p.ratio)||p.cuts.some(c=>!Number.isInteger(c.id)||!pool[c.id]||![c.a,c.b,c.rate,c.vol,c.offset].every(Number.isFinite)||c.a<0||c.b<=c.a||c.b>pool[c.id].duration+.001||c.rate<.25||c.rate>4||c.vol<0||c.vol>2||c.offset<0||typeof c.text!=='string'||c.overlay!==null&&(!Number.isInteger(c.overlay)||!pool[c.overlay])))throw Error()
- modal.close();p.media.forEach((a,i)=>pool[i].cues=a.cues);ratio.selectedIndex=p.ratio;edit(()=>cuts=p.cuts,0);aspect()
+ restore(p)
  }catch{alert('Invalid project or missing sources. Import the same videos in order.')}}
 }
 function exportsMenu(){
- popup('<h3>Export video</h3>Record in real time. Keep this tab visible. For long projects, use Project → Save timeline and render offline with FFmpeg.<p><button class="accent" onclick="record()">Render WebM</button><button onclick="record(true)">3 vertical Shorts</button></p><small>Shorts use consecutive thirds, up to 60 seconds each. Save the three files after rendering.</small>')
+ const mp4=window.MediaRecorder?.isTypeSupported('video/mp4')
+ const webm=window.MediaRecorder?.isTypeSupported('video/webm')
+ if(!mp4&&!webm)return popup('<h3>Video export</h3>This browser cannot record in MP4 or WebM. Try desktop Chrome or use the offline renderer. <button onclick="captionsFile()">Export SRT</button>')
+ popup('<h3>Export video</h3>Record in real time. Keep this tab visible. For long projects, use Projects → Import / export JSON and render offline with FFmpeg.<p><select aria-label="Resolution" id="resolution"><option value="1">720p</option><option value="1.5">1080p</option></select><select aria-label="File format" id="format">'+(webm?'<option>WebM</option>':'')+''+(mp4?'<option>MP4</option>':'')+'</select></p><p><button onclick="captionsFile()">Export SRT</button><button class="accent" onclick="record()">Render video</button><button onclick="record(true)">3 vertical Shorts</button></p><small>Shorts use consecutive thirds, up to 60 seconds each. Save the three files after rendering.</small>')
 }
 async function record(shorts=false){
+ let scale=+$('resolution').value,ext=$('format').value.toLowerCase(),previous=pos
  modal.close();let old=cuts,r=ratio.selectedIndex,t=total(),results=[]
  recording=true;$('app').inert=true;$('stop').hidden=false
  try{
  if(ctx)await ctx.resume()
- if(shorts){ratio.selectedIndex=1;aspect()}
+ if(shorts)ratio.selectedIndex=1
+ aspect();view.width*=scale;view.height*=scale
  for(let i=0;i<(shorts?3:1);i++){
  if(shorts)cuts=range(old,i*t/3,Math.min((i+1)*t/3,i*t/3+60))
  if(!cuts.length)break
  seek(0)
  let stream=view.captureStream(30);if(bus)stream.addTrack(bus.stream.getAudioTracks()[0])
- let rec=new MediaRecorder(stream,{mimeType:'video/webm',videoBitsPerSecond:4500000}),parts=[]
+ let rec=new MediaRecorder(stream,{mimeType:'video/'+ext,videoBitsPerSecond:4500000*scale*scale}),parts=[]
  rec.ondataavailable=e=>parts.push(e.data)
  let done=new Promise(ok=>rec.onstop=ok)
  rec.start(1000);await toggle();rec.stop();await done;stream.getVideoTracks()[0].stop()
  if(pos<total()-.03)break
- let file=new Blob(parts,{type:'video/webm'});if(!file.size)throw Error('No frames received. Keep the tab active.');results.push(file)
+ let file=new Blob(parts,{type:rec.mimeType});if(!file.size)throw Error('No frames received. Keep the tab active.');results.push(file)
  }
  }catch(e){msg('Export failed · '+e.message)}
- finally{halt();recording=false;$('app').inert=false;$('stop').hidden=true;ratio.selectedIndex=r;cuts=old;seek(0);aspect()}
- if(results.length){popup('<h3>Render complete</h3>');results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):'video')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.webm');modal.append(el)})}
+ finally{halt();recording=false;$('app').inert=false;$('stop').hidden=true;ratio.selectedIndex=r;cuts=old;seek(previous);aspect();render();draw()}
+ if(results.length){popup('<h3>Render complete</h3>');results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):'video')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.'+ext);modal.append(el)})}
 }
 document.onkeydown=e=>{
  if(modal.open||$('app').inert||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return
  if(e.code==='Space'){e.preventDefault();toggle()}
- if(e.key==='s'&&!e.ctrlKey)split()
- if(e.key==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();undo.click()}
+ if(e.ctrlKey||e.metaKey){
+  if(e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?redo:undo).click()}
+  if(e.key.toLowerCase()==='s'){e.preventDefault();projects()}
+  return
+ }
+ if(e.key==='s')split()
+ if(e.key==='i')trim('in')
+ if(e.key==='o')trim('out')
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(pos+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/30))}
+ 
+ 
 }
 binView();seek(0)
