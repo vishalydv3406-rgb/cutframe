@@ -302,7 +302,7 @@ async function record(shorts=false){
  }
  }catch(e){msg('Export failed · '+e.message)}
  finally{halt();recording=false;$('app').inert=false;$('stop').hidden=true;ratio.selectedIndex=r;cuts=old;seek(previous);aspect();render();draw()}
- if(results.length){popup('<h3>Browser recording</h3><small>Review playback before publishing. Use the local FFmpeg queue for tighter timing.</small>');results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):i?'Short '+i:'master')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.'+ext);modal.append(el);checkRecording(b,expected[i])})}
+ if(results.length){popup('<h3>Browser recording</h3><small>Review playback before publishing. Use the local FFmpeg queue for tighter timing.</small>');results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):i?'Short '+i:'master')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.'+ext);modal.append(el);checkRecording(b,expected[i],el)})}
  return results[0]
 }
 document.onkeydown=e=>{
@@ -321,7 +321,7 @@ document.onkeydown=e=>{
  
 }
 
-async function checkRecording(file,expected){
+async function checkRecording(file,expected,button){
  const result=document.createElement('p'),probe=document.createElement('video')
  result.className='note';result.textContent='Checking recorded duration…';modal.append(result)
  probe.muted=true;probe.src=URL.createObjectURL(file)
@@ -329,7 +329,13 @@ async function checkRecording(file,expected){
   await readVideo(probe)
   let drift=Math.abs(probe.duration-expected)
   result.textContent='Timeline '+expected.toFixed(2)+' s · recorded '+probe.duration.toFixed(2)+' s'
-  if(drift>Math.max(.15,expected*.005)){
+  if(probe.duration<expected*.9||drift>Math.max(.15,expected*.005)){
+   button.textContent=button.textContent.replace('Save ','Save timing mismatch · ')
+   if(probe.duration<expected*.5){
+    button.disabled=true;button.textContent='Incomplete recording · retry'
+    result.style.color='#ffaf9e';result.textContent+=' · Less than half the timeline was captured. Retry with this tab in front or use local FFmpeg.'
+    return
+   }
    result.style.color='#fbbf24';result.textContent+=' · Timing differs by '+drift.toFixed(2)+' s. Try 720p, close other tabs or render locally.'
   }
  }catch{result.textContent='Could not verify recording. Check playback or use FFmpeg.'}

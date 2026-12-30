@@ -35,3 +35,7 @@ These are synthetic regression runs on one machine. They do not predict throughp
 | python tests/queue_test.py | Decoded base, B-roll and monochrome frames. FFprobe verified a 3 s 1280×720 H.264/AAC master and three 720×1280 portrait exports. |
 
 Also run node test.cjs. The render and index tests require the README dependencies and FFmpeg. Keep real media outside the repository.
+
+### Browser QA
+
+The public editor changed a 38 s sample to 33 s and restored 38 s on undo. Chrome imported real recorded media and restored the project from IndexedDB. MediaRecorder timing varied under load. A 1.72 s sequence reopened at 1.37 s and a separate run yielded just one frame. Treat browser recording as preview output. The diagnostic now checks both relative and absolute duration and the editor flags timing errors and disables downloads below half length. Use local FFmpeg for final delivery. The 600-clip planner test yielded between batches but animation callbacks varied across runs, so smooth interaction at that scale is unverified.

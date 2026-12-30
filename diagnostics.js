@@ -48,7 +48,7 @@ async function diagnostic(){
   const drift=Math.abs(probe.duration-duration)
   await probe.play();await new Promise(ok=>setTimeout(ok,250));pass(probe.currentTime>0,'Playback advances')
   probe.pause();URL.revokeObjectURL(probe.src)
-  pass(drift<.8,'Absolute timing error '+drift.toFixed(3)+' s')
+  pass(drift<=Math.max(.15,duration*.005)&&probe.duration>=duration*.9,'Absolute timing error '+drift.toFixed(3)+' s')
   log('DONE · Reload without #check to edit.')
  }catch(e){log('FAILED '+e.message+' '+e.stack)}
  finally{projectId='';remember=false;localStorage.removeItem(key);await vault(key,'delete').catch(()=>{});if(modal.open)modal.close()}
