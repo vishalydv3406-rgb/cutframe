@@ -201,7 +201,7 @@ def remove(j:str):
 def home():return FileResponse(ROOT/'index.html')
 @app.get('/{asset}')
 def static(asset:str):
-    if asset not in {'index.html','theme.css','polish.css','studio.js','speech.js','workbench.js','vault.js','tools.js','diagnostics.js','art.js','rank.js','queue.js'}:
+    if asset not in {'index.html','theme.css','polish.css','studio.js','speech.js','workbench.js','vault.js','tools.js','diagnostics.js','art.js','rank.js','queue.js','embed.js','retrieval.js'}:
         raise HTTPException(404)
     return FileResponse(ROOT/asset)
 if __name__=='__main__':

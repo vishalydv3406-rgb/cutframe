@@ -25,3 +25,15 @@
 14. Release and documentation
 
 Keep work on the existing static editor. Add optional local services. Never send private media to a public endpoint by default. Cloud multi-tenancy, learned visual retrieval and professional parity require separate acceptance tests.
+
+## Current checkpoint
+
+- [x] Browser project media recovery and version snapshots
+- [x] Three editing layouts, palette and interactive welcome screen
+- [x] Clip filters, picture in picture, markers and basic quality checks
+- [x] Local queue with real encoding, upload resume, cancel and retry
+- [x] Keyword retrieval and timestamp actions
+- [ ] Validate optional inference downloads and multi-hour inputs
+- [ ] Independent track clocks, visual-language retrieval and collaboration
+
+See RELEASE.md for verification evidence and constraints per phase.

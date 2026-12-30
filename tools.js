@@ -177,6 +177,7 @@ function reviewEdit(list,steps){
 async function plan(raw){
  if(importing||recording)return
  halt()
+ if(/^(find|search)\s/i.test(raw.trim()))return findMoments(raw.trim().replace(/^(find|search)\s+/i,''))
  const q=raw.toLowerCase().replace(/\beight minutes?\b/g,'8 minutes').replace(/\btwo seconds?\b/g,'2 seconds')
  const threshold=q.match(/(?:longer than|over|above)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|s\b)/)
  const n=q.replace(threshold?.[0]||'','').match(/(\d+(?:\.\d+)?)\s*-?\s*(min|sec|s\b|m\b)/),steps=[]

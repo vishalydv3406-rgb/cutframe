@@ -40,3 +40,9 @@ const worker=vm.createContext({postMessage:out=>{
 vm.runInContext(fs.readFileSync('rank.js','utf8'),worker)
 worker.onmessage({data:{samples:Array.from({length:180},(_,i)=>({t:i*60,d:60,sub:'topic '+i,score:i%10})),target:480}})
 console.log('Timeline, audio, captions and ranking tests passed.')
+vm.runInContext(fs.readFileSync('retrieval.js','utf8')+`
+ const hits=lexRank([{name:'Lesson',text:'Binary search trees'},{name:'Lesson',text:'Travel planning'}],'binary search')
+ assert(hits[0].score>.5&&hits[1].score===0)
+ assert.equal(lexRank([{name:'Demo',text:'नमस्ते दुनिया'}],'दुनिया')[0].score>0,true)
+`,context)
+console.log('Keyword ranking and multilingual phrase checks passed.')

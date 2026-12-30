@@ -1,12 +1,28 @@
-# Cutframe
+# CutFrame AI
 
 [Open Creator Studio](https://vishalydv3406-rgb.github.io/cutframe/)
 
 A local-first rough-cut editor. Start with the animated sample, or import browser-compatible video. The first import replaces the demo. GitHub Pages serves static code. No footage, prompts, transcripts or renders are sent to a server.
 
+[Welcome and interactive demo](https://vishalydv3406-rgb.github.io/cutframe/#welcome) · [Architecture, API, benchmarks and limits](docs/RELEASE.md) · [Roadmap](docs/ROADMAP.md)
+
+## Local render queue
+
+Install Python 3.12 and FFmpeg with ffprobe, drawtext, libx264 and AAC support. Run from the downloaded repository.
+
+    python -m venv .venv
+    # Activate the environment in your shell
+    python -m pip install -r requirements.txt
+    python server.py
+
+Alternatively run docker compose up --build. Open http://127.0.0.1:8765 then use Export → Local queue. Choose imported MP4 or WebM media. Keep the server running while the browser is closed. Use Remove to delete the stored copies and result. The database migration runs automatically. CUTFRAME_HOME defaults to ~/.cutframe. No keys required. This single-user backend must stay on loopback.
+
 ## Studio update
 
-1. Use **Projects → Save copy** to name a draft and start local autosave. Each copy is independent. Only timeline metadata and captions persist. To resume after a refresh, import the same originals in order before choosing the draft. Use JSON for a portable backup. Clearing browser storage deletes local drafts.
+Use the mode switcher for AI Studio, Quick Editor or Professional. Ctrl/Cmd K opens commands and themes. M adds a marker. Looks & FX adjusts the selected clip. Magic Edit proposes a duration and pacing change. Find moments searches the current edit and can append a matching range. Optional semantic search downloads MiniLM on demand. Final Check flags potential issues based on available metadata.
+
+
+1. Use **Projects → Save copy** to name a draft and start local autosave. Each copy is independent. Select Include original videos to store a local IndexedDB copy. Otherwise only metadata and captions persist. For metadata-only drafts after a refresh, import the same originals in order before choosing the draft. Use JSON for a portable backup. Clearing browser storage deletes local drafts.
 2. **Audio lab** analyzes the selected media source. Choose Analyze waveform for local peaks and quiet gaps. Use Transcribe for optional multilingual Whisper Tiny or Base. A first run downloads Transformers.js from jsDelivr and model assets from Hugging Face. Audio is processed by a worker on your device. Browser decoding is limited here to 20 minutes and 350 MB per source and can fail for unsupported codecs or limited memory. For larger clips use the offline companion.
 3. **Transcript** searches the edited sequence. Click any result to seek, or Cut to remove that interval from the timeline. SRT export uses edited times, including speed and trimming. Report measures coverage, word count, B-roll and short cuts.
 4. Combine supported actions, e.g. “Make the hook faster and create a 15-second cut”. Inspect the proposed steps and duration, then apply or cancel. Applied plans can be undone in one step. “Normalize audio” uses measured peaks, separate from offline loudness normalization. “Remove silence” uses quiet intervals on analyzed sources. Speech detection can make mistakes, so check the result.
