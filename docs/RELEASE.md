@@ -48,3 +48,9 @@ Single-user only. No login, tenant separation, secure sandbox for untrusted code
 ## Next milestones
 
 Test with longer multilingual footage, instrument export drift, add proxy generation and independent track clocks, then evaluate multimodal retrieval on labelled intervals. Hosted collaboration requires authenticated access, storage policy and deployment review first.
+
+## Follow-up acceptance results
+
+The click-started Chrome 156 diagnostic ran twice on the deployed site. Both MP4 outputs reopened at 1280×720 and playback advanced. The 1.98 s timeline produced 3.57 s and the 1.59 s timeline produced 2.03 s. One exceeded the smoke test tolerance of 0.8 s. The second met that loose threshold, but both are unsuitable for frame-accurate timing. Browser exports now request a duration check and flag differences over the larger of 150 ms or 0.5%. For timing-sensitive work use the local FFmpeg queue with supported effects. A second run of the local integration test took 3.63 s for the same 3.00 s output, with both streams still exactly 3.00 s by FFprobe.
+
+Live keyword search for “Beyond the ridge” found the 7–12 s interval. Appending it extended the sample from 38 to 43 s. Optional learned search remains unverified.

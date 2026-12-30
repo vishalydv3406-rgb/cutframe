@@ -252,7 +252,7 @@ function exportsMenu(){
 }
 async function record(shorts=false){
  let scale=+$('resolution').value,ext=$('format').value.toLowerCase(),previous=pos
- modal.close();let tokenBefore=run,old=cuts,r=ratio.selectedIndex,t=total(),results=[]
+ modal.close();let tokenBefore=run,old=cuts,r=ratio.selectedIndex,t=total(),results=[],expected=[]
  recording=true;$('app').inert=true;$('stop').hidden=false
  try{
  if(ctx)await wakeAudio()
@@ -272,11 +272,11 @@ async function record(shorts=false){
   if(rec.state!=='inactive'){rec.stop();await done}
  }finally{stream.getVideoTracks()[0].stop()}
  if(pos<total()-.03)break
- let file=new Blob(parts,{type:rec.mimeType});if(!file.size)throw Error('No frames received. Keep the tab active.');results.push(file)
+ let file=new Blob(parts,{type:rec.mimeType});if(!file.size)throw Error('No frames received. Keep the tab active.');results.push(file);expected.push(total())
  }
  }catch(e){msg('Export failed · '+e.message)}
  finally{halt();recording=false;$('app').inert=false;$('stop').hidden=true;ratio.selectedIndex=r;cuts=old;seek(previous);aspect();render();draw()}
- if(results.length){popup('<h3>Render complete</h3>');results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):'video')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.'+ext);modal.append(el)})}
+ if(results.length){popup('<h3>Browser recording</h3><small>Review playback before publishing. Use the local FFmpeg queue for tighter timing.</small>');results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):'video')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.'+ext);modal.append(el);checkRecording(b,expected[i])})}
  return results[0]
 }
 document.onkeydown=e=>{
@@ -293,4 +293,19 @@ document.onkeydown=e=>{
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(pos+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:1/30))}
  
  
+}
+
+async function checkRecording(file,expected){
+ const result=document.createElement('p'),probe=document.createElement('video')
+ result.className='note';result.textContent='Checking recorded duration…';modal.append(result)
+ probe.muted=true;probe.src=URL.createObjectURL(file)
+ try{
+  await readVideo(probe)
+  let drift=Math.abs(probe.duration-expected)
+  result.textContent='Timeline '+expected.toFixed(2)+' s · recorded '+probe.duration.toFixed(2)+' s'
+  if(drift>Math.max(.15,expected*.005)){
+   result.style.color='#fbbf24';result.textContent+=' · Timing differs by '+drift.toFixed(2)+' s. Try 720p, close other tabs or render locally.'
+  }
+ }catch{result.textContent='Could not verify recording. Check playback or use FFmpeg.'}
+ finally{URL.revokeObjectURL(probe.src);probe.removeAttribute('src');probe.load()}
 }
