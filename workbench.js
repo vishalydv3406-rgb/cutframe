@@ -171,3 +171,4 @@ function textFile(ext){
  let t=ext==='json'?JSON.stringify(rows,null,2):ext==='txt'?rows.map(q=>q.text).join('\n'):'WEBVTT\n\n'+rows.map(q=>srtTime(q.a).replace(',','.')+' --> '+srtTime(q.b).replace(',','.')+'\n'+q.text).join('\n\n')
  save(new Blob([t]),'captions.'+ext)
 }
+if(location.hash==='#agent')demoPlan()

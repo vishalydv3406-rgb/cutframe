@@ -1,5 +1,7 @@
 # CutFrame AI
 
+[Interactive project slides](https://vishalydv3406-rgb.github.io/cutframe/projects.html) · [Review a six-step plan](https://vishalydv3406-rgb.github.io/cutframe/#agent) · [Implementation, measurements and limitations](docs/BLUEPRINT.md)
+
 [Open Creator Studio](https://vishalydv3406-rgb.github.io/cutframe/)
 
 A local-first rough-cut editor. Start with the animated sample, or import browser-compatible video. The first import replaces the demo. GitHub Pages serves static code. No footage, prompts, transcripts or renders are sent to a server.

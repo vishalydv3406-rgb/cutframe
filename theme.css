@@ -53,3 +53,8 @@ body header .logo{background:var(--l);border:0;padding:0;border-radius:0}
 #looks{flex-wrap:wrap;gap:0}
 #looks button{padding:4px 6px}
 #hero[hidden],#app[hidden]{display:none}
+.planLine{display:flex;align-items:baseline;gap:10px;font-size:14px;color:var(--ink);padding:10px 0;border-bottom:1px solid var(--b)}
+.planLine input{accent-color:var(--l)}
+.planLine:has(:disabled){color:var(--m)}
+#chips{margin-bottom:6px}
+#assistant>.wide{font-size:12px;color:var(--ai)}

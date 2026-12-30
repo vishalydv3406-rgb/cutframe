@@ -75,7 +75,7 @@ function cutSilence(list,minimum=0){
 }
 function waveform(d,c){
  let data=pool[c.id].analysis
- if(!data||!c.vol)return
+ if(!data?.peaks||!c.vol)return
  let key=c.a+'-'+c.b
  data.images??=new Map()
  if(data.images.has(key)){d.style.backgroundImage=data.images.get(key);d.style.backgroundSize='100% 100%';return}
@@ -127,7 +127,7 @@ function audioLab(){
 }
 let projectId='',projectName=''
 function snapshot(){
- return {demo,media:pool.map(({name,duration,cues})=>({name,duration,cues})),cuts,ratio:ratio.selectedIndex,name:projectName,updated:Date.now()}
+ return {demo,shorts:delivery(cuts)?discoverShorts(cuts):[],media:pool.map(({name,duration,cues})=>({name,duration,cues})),cuts,ratio:ratio.selectedIndex,name:projectName,updated:Date.now()}
 }
 function autosave(){
  if(!projectId||recording)return
@@ -164,56 +164,5 @@ function trim(side){
  if(t<.05||d-t<.05)return msg('Place the playhead inside a clip to trim it.')
  edit(()=>cuts[idx]=side==='in'?slice(c,t,d-t):slice(c,0,t))
 }
-function reviewEdit(list,steps){
- let duration=list.reduce((n,c)=>n+lengthOf(c),0),at=idx
- popup('<h3>Review edit plan</h3><div id="steps"></div><p id="delta" class="green"></p><button onclick="modal.close()">Cancel</button><button id="commitEdit" class="accent">Apply changes</button>')
- $('steps').innerText=steps.map((s,i)=>(i+1)+'. '+s).join('\n')
- $('delta').textContent=total().toFixed(2)+' s → '+duration.toFixed(2)+' s · '+list.length+' clips'
- $('commitEdit').onclick=()=>{
-  modal.close();edit(()=>cuts=list,steps.length===1&&steps[0].includes('B-roll')?at:0)
-  msg('✓ '+steps.join('\n✓ ')+'\n'+duration.toFixed(2)+' seconds · Undo to revert.')
- }
-}
-async function plan(raw){
- if(importing||recording)return
- halt()
- if(/^(find|search)\s/i.test(raw.trim()))return findMoments(raw.trim().replace(/^(find|search)\s+/i,''))
- const q=raw.toLowerCase().replace(/\beight minutes?\b/g,'8 minutes').replace(/\btwo seconds?\b/g,'2 seconds')
- const threshold=q.match(/(?:longer than|over|above)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|s\b)/)
- const n=q.replace(threshold?.[0]||'','').match(/(\d+(?:\.\d+)?)\s*-?\s*(min|sec|s\b|m\b)/),steps=[]
- let list=clone(cuts)
- try{
-  if(/b-roll|broll/.test(q)){
-   if(pool.length<2)throw Error('Add a second source for B-roll.')
-   let id=pool.find(a=>a.id!==list[idx].id&&q.includes(a.name.split('.')[0].toLowerCase()))?.id??(list[idx].id+1)%pool.length
-   list[idx].overlay=id;list[idx].offset=0;steps.push('B-roll over selected clip · '+pool[id].name)
-  }
-  if(/pause|repeat|silence/.test(q)){
-   if(threshold&&!list.some(c=>pool[c.id].analysis))throw Error("Analyze audio before setting a silence threshold.")
-   if(!threshold&&list.some(c=>pool[c.id].cues.length)&&!(/silence/.test(q)&&list.some(c=>pool[c.id].analysis))){
-    list=spoken(list,/repeat/.test(q));steps.push(/repeat/.test(q)?'Keep speech and remove repeated lines.':'Keep timed speech with short handles.')
-   }else if(!/repeat/.test(q)&&list.some(c=>pool[c.id].analysis)){
-    list=cutSilence(list,Number(threshold?.[1]||0));steps.push('Cut quiet gaps in analyzed sources.')
-   }else throw Error('Load SRT or use Audio lab first. Repeated takes require transcripts.')
-  }
-  if(/normaliz|normalis/.test(q)){
-   if(!list.some(c=>pool[c.id].analysis?.max))throw Error('Analyze the source in Audio lab before normalizing.')
-   list.forEach(c=>{let peak=pool[c.id].analysis?.max;if(peak&&c.vol)c.vol=Math.min(2,.89/peak)})
-   steps.push('Set analyzed sources to 89% peak, capped at 2× gain.')
-  }
-  if(/mute/.test(q)){list.forEach(c=>c.vol=q.includes('unmute')?1:0);steps.push(q.includes('unmute')?'Restore volume.':'Mute all clips.')}
-  if(/hook|intro|opening/.test(q)){
-   list=[...range(list,0,15).map(c=>({...c,rate:Math.min(4,c.rate*1.5)})),...range(list,15,Infinity)]
-   steps.push('Speed up the first 15 seconds by up to 1.5×.')
-  }
-  if(n){
-   let target=+n[1]*(n[2][0]==='m'?60:1),available=list.reduce((s,c)=>s+lengthOf(c),0)
-   if(target<.1||target>=available)throw Error('The proposed edit has '+available.toFixed(2)+' seconds. Choose a shorter target.')
-   $('app').inert=true;list=await highlights(list,target,/cinematic/.test(q)?9:/fast/.test(q)?2:4);steps.push('Select '+target+' seconds by visual change and transcript diversity.')
-  }
-  if(/cinematic/.test(q)){list.forEach(c=>c.fx={...looks.Cinema,fade:.3});steps.push('Apply cinema grade and 0.3 s fades.')}
-  if(!steps.length)throw Error('Try “Faster hook and a 15-second cut”, “Mute”, “Normalize audio” or “Remove repeated takes”.')
-  if(!list.length)throw Error('No usable segments. Edit unchanged.')
-  msg('Plan ready · review before applying.');reviewEdit(list,steps)
- }catch(e){msg(e.message)}finally{$('app').inert=false}
-}
+
+function plan(raw){return direct(raw)}
