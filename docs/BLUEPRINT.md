@@ -1,5 +1,6 @@
 # CutFrame • implementation and measurements
 
+See [advanced features](ADVANCED.md) for the newer cloud, private worker, model, voice and frame export options. The measurements below describe the earlier local baseline.
 [Project slides](https://vishalydv3406-rgb.github.io/cutframe/projects.html) · [Review a sample plan](https://vishalydv3406-rgb.github.io/cutframe/#agent)
 
 ## Reproduce the demo

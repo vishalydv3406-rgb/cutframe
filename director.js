@@ -90,6 +90,12 @@ async function buildEdit(input,ops){
   if(!list.length)throw Error('No usable footage remains. The original timeline is untouched.')
   let before=span(list),note='',skip=''
   switch(s.op){
+   case 'story':{
+    if(!s.ranges.length||s.ranges.some(([a,b])=>!(Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b>a&&b<=before+.001)))throw Error('Invalid model ranges')
+    list=s.ranges.flatMap(([a,b])=>range(input,a,b))
+    note='Vision selection · '+s.ranges.map(([a,b])=>stamp(a)+'–'+stamp(b)).join(', ')+' · '+s.reason
+    break
+   }
    case 'dedupe':{
     let {result,removed}=removeTakes(list)
     if(!list.some(c=>pool[c.id].cues.length))skip='Repeated takes need timed captions.'
@@ -190,13 +196,13 @@ async function loadIndex(id){
  if(data.length!==pool.length||data.some((a,i)=>Math.abs(a.duration-pool[i].duration)>.2))throw Error('Source mismatch')
  data.forEach((a,i)=>{
   const source=pool[i];source.indexed=a
-  if(!source.cues.length)source.cues=a.cues
+  if(!source.cues.length||source.cues.length===a.cues.length&&source.cues.every((q,j)=>q.a===a.cues[j].a&&q.b===a.cues[j].b&&q.text===a.cues[j].text.replace(/^Voice \d+: /,'')))source.cues=a.cues
   source.analysis={...source.analysis,quiet:a.quiet,max:a.max}
  })
  modal.close();render();draw();autosave();indexPanel()
 }
 function indexPanel(){
- popup('<h3>Footage index</h3><p class="note">Local queue → Index sources runs FFmpeg analysis in the background. Use index to attach results to this session. Speaker labels come from timed captions such as “Alex: Hello”.</p><button onclick="queuePanel()">Local queue</button><button onclick="chapterFile()">Save chapters</button><button onclick="findMoments()">Find moments</button>')
+ popup('<h3>Footage index</h3><p class="note">Local queue → Index sources runs FFmpeg analysis in the background. Use index to attach results to this session. Voice numbers are approximate acoustic groups from timed captions. Explicit speaker labels take priority.</p><button onclick="queuePanel()">Local queue</button><button onclick="chapterFile()">Save chapters</button><button onclick="findMoments()">Find moments</button>')
  for(let a of pool){
   let p=document.createElement('p'),names=new Set()
   for(let q of a.cues){let m=q.text.match(/^([^:：]{1,32})[:：]\s+/);if(m)names.add(m[1])}

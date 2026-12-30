@@ -7,7 +7,7 @@ async function api(path='',method='GET',body){
  return data
 }
 let sending=false
-async function sendJob(id,index=false){
+async function sendJob(id,index=false,farm=false){
  if(sending)return
  if(!index&&(bed||logoArt))return alert('Use browser recording for master layers or remove them before FFmpeg export.')
  if(demo)return alert('Import a real video first.')
@@ -18,7 +18,7 @@ async function sendJob(id,index=false){
   if(!id){
    manifest.media.forEach((a,i)=>a.size=media[i].size)
    if(!index&&delivery(cuts))manifest.shorts=discoverShorts(cuts)
-   id=(await api(index?'?index=true':'','POST',JSON.stringify(manifest))).id
+   id=(await api(index?'?index=true':farm?'?farm=true':'','POST',JSON.stringify(manifest))).id
    localStorage.setItem('queue:'+id,signature)
   }
   if(localStorage.getItem('queue:'+id)!==signature)throw Error('Reopen the original source files in order before resuming.')
@@ -35,7 +35,7 @@ async function sendJob(id,index=false){
 }
 function queuePanel(){
  if(!onWorkstation)return popup('<h3>Local FFmpeg queue</h3><p>Open the editor with the local server to use background MP4 rendering. GitHub Pages only runs browser exports.</p><a href="https://github.com/vishalydv3406-rgb/cutframe#local-render-queue" target="_blank" rel="noopener">Installation guide ↗</a>')
- popup('<h3>Local render queue</h3><p>720p MP4 · 30 fps. Files are copied to the local server and remain there until removed. Keep the server running.</p><button class="accent" onclick="sendJob()">Queue current edit</button><button onclick="sendJob(null,true)">Index sources</button><p id="timings"></p><p id="transfer"></p><div id="jobs"></div>')
+ popup('<h3>Local render queue</h3><p>720p MP4 · 30 fps. Files are copied to the local server and remain there until removed. Keep the server running.</p><button class="accent" onclick="sendJob()">Queue current edit</button><button onclick="sendJob(null,true)">Index sources</button><button hidden id="sshFarm">Send to private worker</button><p id="timings"></p><p id="transfer"></p><div id="jobs"></div>')
  const box=$('jobs')
  async function refresh(){
   if(!box.isConnected||!modal.open)return
@@ -43,7 +43,9 @@ function queuePanel(){
    const items=await api();if(!box.isConnected)return
    const stats=await (await fetch('/api/metrics')).json()
    if(!box.isConnected)return
-   $('timings').textContent=stats.workers+' workers · '+stats.render.count+' completed renders'+(stats.render.count?' · p95 queue '+stats.render.queue_p95_ms+' ms · render '+stats.render.processing_p95_ms+' ms':'')
+   $('sshFarm').hidden=!stats.privateWorkers
+   $('sshFarm').onclick=()=>{if(confirm('Transfer the full media pool and captions to a configured SSH machine for rendering?'))sendJob(null,false,true)}
+   $('timings').textContent=(stats.privateWorkers?stats.privateWorkers+' private · ':'')+stats.workers+' workers · '+stats.render.count+' completed renders'+(stats.render.count?' · p95 queue '+stats.render.queue_p95_ms+' ms · render '+stats.render.processing_p95_ms+' ms':'')
    box.replaceChildren()
    for(let job of items){
     const row=document.createElement('div'),path='/'+job.id

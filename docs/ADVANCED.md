@@ -1,0 +1,31 @@
+# CutFrame • advanced editing and delivery
+
+## Export choices
+
+| Route | Where footage goes | Practical limits |
+| --- | --- | --- |
+| Export → Frame-by-frame WebM | Browser memory | 0.1–120 s master. VP8 and optional Opus via WebCodecs. Current canvas size. Decodes up to six minutes of selected source audio. Speed changes affect pitch. |
+| Export → Render video | Browser MediaRecorder | Real time. Timing can drift. Keep this tab in the foreground. Inspect duration before publishing. |
+| Export → Cloud MP4 | Shared Render free service in Singapore | 64 MiB total, 8 files, 40 cuts, 60 s output, 150 caption lines. 720p master plus optional three Shorts. |
+| Local queue | Your workstation | 32 GiB job limit. Up to 3,000 cuts. Optional dispatch to SSH workers. |
+
+The cloud panel does not upload on open. **Send synthetic test only** generates a moving square and sends that sample. **Upload edit and render** sends the complete referenced original videos, including unused footage, caption data and cut settings. Avoid sensitive files. Browser-only graphics and music are excluded and block cloud submission. Each job uses a random bearer credential in tab session storage. Reopen Cloud MP4 in that tab after a refresh to check, download or delete. Resume needs the same source files and timeline. Jobs are temporary. The running service checks for jobs older than 30 minutes every 30 seconds. Idle suspension can delay cleanup and restarts can lose jobs. Delete manually after download. No account login or durable storage. The free queue is shared, limited to six pending or retained jobs and 20 starts per hour. A cold start may require retrying.
+
+## Local intelligence
+
+Use the local installation in the README with Python 3.12. Environment variables are read when starting Python. No API key is needed. Use models you have permission to run. The Python server addresses loopback, so run it directly on the workstation alongside the models.
+
+- **Voice grouping** runs during indexing on unlabelled timed captions. Supply SRT or enable CUTFRAME_ASR=1 and install faster-whisper. The indexer streams mono PCM and compares cepstral features of up to four seconds per caption. Groups are per file, can split or merge voices incorrectly and cannot separate overlapping speakers. They are anonymous sound clusters. Explicit labels take priority. Set CUTFRAME_VOICES=0 to disable. Inspect Footage index → Append Voice lines.
+- **Vision & motion → Review vision cut** requires an already installed local Ollama vision model with structured JSON support on port 11434. Set CUTFRAME_VISION to its installed name. Up to 12 timeline windows contribute one still each plus short caption excerpts. The model orders windows, explains its choice and can request hook, normalization and Shorts operations. The server rejects duplicate, unknown or out-of-bounds window IDs. Review before applying. The regular Review edit button still uses the deterministic parser.
+- **Generate image clip** requires an installed Stable Diffusion WebUI with its API enabled on local port 7860 and CUTFRAME_DIFFUSION=1. The prompt goes to that service. A PNG becomes a four-second push-in clip. **Create 4 s clip** instead draws original motion graphics from your headline and style entirely in the browser. Save the WebM or import it. Importing replaces the initial illustrated demo. In a real project, use Clip settings to select the new source as B-roll, then remove its standalone timeline block if desired.
+- The repository tests use synthetic tones for clustering and mocked model responses for contract checks. They do not establish speaker accuracy or real model quality.
+
+## Private worker pool
+
+Run the coordinator directly on Linux or macOS with Python and SSH. Each trusted worker needs this same checkout in ~/cutframe, python3 and FFmpeg. Configure SSH aliases and verify host keys outside the app. Set CUTFRAME_SSH_WORKERS to comma-separated SSH config aliases before starting server.py. Run one alias per worker slot, up to eight. Local jobs continue to use CUTFRAME_WORKERS independently. Choose Send to private worker and confirm to send the entire uploaded media pool, including unused sources, to a configured machine. Ordinary jobs stay local. Transport uses SSH with strict host-key checks and batch authentication. No private keys belong in this repository. Each receiver uses a temporary folder and streams back the master and any Shorts. An interrupted transfer requires retrying the job. A cancelled remote process may continue until the SSH connection closes or encoding ends. Only use trusted hosts.
+
+For a local transport test set CUTFRAME_SSH_WORKERS=loopback and run python tests/queue_test.py. This exercises a child receiver process without SSH. It is not a multi-host benchmark.
+
+## Verification
+
+Run node test.cjs, node tests/director.cjs, python tests/queue_test.py, python tests/cloud_test.py, python tests/voices_test.py and python tests/intelligence_test.py. Open [frame diagnostics](https://vishalydv3406-rgb.github.io/cutframe/#frames) for the WebCodecs round trip or [recording diagnostics](https://vishalydv3406-rgb.github.io/cutframe/#check) for MediaRecorder. Both use generated test media and temporary browser storage.

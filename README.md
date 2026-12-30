@@ -4,7 +4,7 @@
 
 [Open Creator Studio](https://vishalydv3406-rgb.github.io/cutframe/)
 
-A local-first rough-cut editor. Start with the animated sample, or import browser-compatible video. The first import replaces the demo. GitHub Pages serves static code. No footage, prompts, transcripts or renders are sent to a server.
+A local-first rough-cut editor. Start with the animated sample, or import browser-compatible video. The first import replaces the demo. GitHub Pages serves static code. Footage stays in the browser by default. Cloud MP4 explicitly transfers the full referenced files and captions to a shared Render service in Singapore. Local model and SSH routes also require separate actions. See [advanced features, privacy and setup](docs/ADVANCED.md).
 
 [Welcome and interactive demo](https://vishalydv3406-rgb.github.io/cutframe/#welcome) · [Architecture, API, benchmarks and limits](docs/RELEASE.md) · [Roadmap](docs/ROADMAP.md)
 
@@ -51,7 +51,7 @@ First use downloads model weights. Local CPU inference produces interview.srt be
 
     python cutframe.py render project.cut.json --normalize --output final.mp4
 
-This serial job transcodes clips to temporary files, joins them and optionally normalizes integrated loudness. Allow temporary disk space proportional to output length. The illustrated demo is browser-only. Caption fonts and placement may differ. No hosted GPU queue, speaker diarization or generative footage synthesis.
+This serial job transcodes clips to temporary files, joins them and optionally normalizes integrated loudness. Allow temporary disk space proportional to output length. The illustrated demo is browser-only. Caption fonts and placement may differ. Voice grouping and optional local vision and diffusion require the workstation. See the advanced guide.
 
 ## Development
 
