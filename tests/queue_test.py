@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
     a=root/'a.mp4';b=root/'b.mp4'
     ff('-f','lavfi','-i','color=c=red:s=320x180:d=3:r=30','-f','lavfi','-i','sine=d=3','-c:v','libx264','-c:a','aac',a)
     ff('-f','lavfi','-i','color=c=blue:s=320x180:d=2:r=30','-c:v','libx264',b)
-    data=dict(media=[dict(name=x.name,size=x.stat().st_size,duration=d,cues=[]) for x,d in [(a,3),(b,2)]],
+    data=dict(shorts=[dict(start=i,end=i+1) for i in range(3)],media=[dict(name=x.name,size=x.stat().st_size,duration=d,cues=[]) for x,d in [(a,3),(b,2)]],
               ratio=0,cuts=[dict(id=0,a=0,b=3,rate=1.5,vol=.7,overlay=1,offset=0,text='CutFrame',fx=dict(pip=30,fade=.2)),
                             dict(id=1,a=0,b=1,rate=1,vol=1,overlay=None,offset=0,text='',fx=dict(saturation=0))])
     with TestClient(server.app,base_url='http://127.0.0.1:8765',headers={'X-Cutframe':'1'}) as client:
@@ -58,5 +58,10 @@ with tempfile.TemporaryDirectory() as tmp:
         red,blue,gray=rgb(1,360,220),rgb(1,900,100),rgb(2.5,300,300)
         print('Decoded base, overlay and monochrome samples',red,blue,gray)
         assert red[0]>210 and blue[2]>210 and max(gray)-min(gray)<8
+        for i in (1,2,3):
+            part=root/f'part{i}.mp4';part.write_bytes(client.get(job+'/video?short='+str(i)).content)
+            meta=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=width,height,duration','-of','json',str(part)]))['streams']
+            assert len(meta)==2 and meta[0]['width']==720 and meta[0]['height']==1280 and abs(float(meta[0]['duration'])-1)<.1
+        print('All three portrait exports passed.')
         assert client.delete(job).status_code==200
         assert client.get(job).status_code==404

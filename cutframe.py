@@ -97,6 +97,14 @@ def render(project, output, normalize):
         listing.write_text('\n'.join(parts))
         run('-f','concat','-safe',1,'-i',listing,'-c:v','copy','-c:a','aac',*(['-af','loudnorm=I=-16:TP=-1.5:LRA=11'] if normalize else []),'-ar',48000,'-movflags','+faststart',output.resolve())
 
+    for i,segment in enumerate(data.get('shorts',[]),1):
+        begin=float(segment['start'])
+        length=float(segment['end'])-begin
+        if not 0<length<=60.001 or not 0<=begin<=86400:raise ValueError('Invalid short range')
+        dest=output.parent/f'short-{i}.mp4' if project.name=='project.json' and project.parent==output.parent and output.name=='final.mp4' else output.with_name(output.stem+f'-short-{i}.mp4')
+        if dest.exists():raise FileExistsError(dest)
+        run('-ss',begin,'-i',output,'-t',length,'-vf','scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1','-c:v','libx264','-threads',2,'-preset','veryfast','-c:a','aac','-movflags','+faststart',dest)
+
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('action',choices=['transcribe','render'])

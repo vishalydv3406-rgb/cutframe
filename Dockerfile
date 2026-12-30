@@ -4,7 +4,7 @@ WORKDIR /studio
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd -m editor && mkdir /data && chown editor /data
 COPY database database
-COPY *.js *.css index.html cutframe.py server.py ./
+COPY *.js *.css index.html projects.html cutframe.py indexing.py server.py ./
 ENV CUTFRAME_HOME=/data BIND_ADDRESS=0.0.0.0 PYTHONDONTWRITEBYTECODE=1
 USER editor
 CMD ["python","server.py"]

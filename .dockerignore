@@ -7,3 +7,6 @@
 !requirements.txt
 !database
 !database/001.sql
+!database/002.sql
+!indexing.py
+!projects.html
