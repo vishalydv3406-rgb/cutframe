@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert client.get(path,headers={'Origin':'https://example.org'}).status_code==403
         assert client.post(path,json={**data,'cuts':[dict(data['cuts'][0],id=9)]}).status_code==422
         def send(sources):
-            job=path+'/'+client.post(path,json=data).json()['id']
+            job=path+'/'+client.post(path+'?farm=true' if os.getenv('CUTFRAME_SSH_WORKERS')=='loopback' else path,json=data).json()['id']
             assert client.post(job+'/submit').status_code==409
             for i,content in enumerate(sources):
                 route=job+'/'+str(i)

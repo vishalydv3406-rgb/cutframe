@@ -40,7 +40,9 @@ def inspect_video(path,item):
         model=WhisperModel(os.getenv('CUTFRAME_WHISPER','small'),device='cpu',compute_type='int8')
         segments,_=model.transcribe(str(path),vad_filter=True)
         cues=[dict(a=q.start,b=q.end,text=q.text.strip()) for q in segments if q.text.strip()]
-    # Explicit speaker prefixes can come from a labelled SRT. Do not guess identities.
+    if audio.strip() and os.getenv('CUTFRAME_VOICES','1')=='1' and cues:
+        from voices import label
+        cues=label(path,cues)
     speakers={}
     for q in cues:
         m=re.match(r'^([^:：\n]{1,32})[:：]\s+',q['text'])

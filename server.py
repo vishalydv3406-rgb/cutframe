@@ -30,10 +30,11 @@ def get(con,j):
 def update(j,state,error=''):
     with db() as con:
         con.execute('UPDATE jobs SET state=?,error=? WHERE id=?',(state,error,j))
-def worker(stop):
+HOSTS=[h.strip() for h in os.getenv('CUTFRAME_SSH_WORKERS','').split(',') if h.strip()][:8]
+def worker(stop,host=None):
     while not stop.wait(.25):
         with lock,db() as con:
-            row=con.execute("SELECT id FROM jobs WHERE state='queued' ORDER BY created LIMIT 1").fetchone()
+            row=con.execute("SELECT id FROM jobs WHERE state='queued' AND EXISTS(SELECT 1 FROM routes WHERE job=id)=? ORDER BY created LIMIT 1",(int(host is not None),)).fetchone()
             if not row:continue
             j=row[0]
             jobkind=kind(con,j)
@@ -47,6 +48,7 @@ def worker(stop):
                 (folder/'final.mp4').unlink(missing_ok=True)
                 for i in range(1,4):(folder/f'short-{i}.mp4').unlink(missing_ok=True)
                 cmd=[sys.executable,'-u',str(ROOT/'indexing.py'),str(folder/'project.json')] if jobkind=='index' else [sys.executable,'-u',str(ROOT/'cutframe.py'),'render',str(folder/'project.json'),'--output',str(folder/'final.mp4')]
+                if host:cmd=[sys.executable,'-u',str(ROOT/'farm.py'),'dispatch',host]
                 proc=subprocess.Popen(cmd,
                     stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',start_new_session=True,cwd=folder)
                 running[j]=proc
@@ -78,6 +80,7 @@ async def lifespan(app):
         con.execute("UPDATE jobs SET state='failed',error='Worker restarted. Retry job.' WHERE state='rendering'")
     stop=threading.Event()
     threads=[threading.Thread(target=worker,args=(stop,),daemon=True) for _ in range(WORKERS)]
+    threads.extend(threading.Thread(target=worker,args=(stop,h),daemon=True) for h in HOSTS)
     for thread in threads:thread.start()
     try:yield
     finally:
@@ -87,6 +90,8 @@ async def lifespan(app):
         for thread in threads:thread.join(5)
 app=FastAPI(title='CutFrame local queue',lifespan=lifespan,docs_url=None,redoc_url=None)
 
+from intelligence import router as ai_router
+app.include_router(ai_router)
 @app.middleware('http')
 async def local_only(request:Request,call_next):
     host=request.headers.get('host','')
@@ -131,7 +136,8 @@ class Timeline(Schema):
     ratio:int=Field(ge=0,le=2)
 
 @app.post('/api/jobs')
-def create(p:Timeline,index:bool=False):
+def create(p:Timeline,index:bool=False,farm:bool=False):
+    if farm and (index or not HOSTS):raise HTTPException(409,'No private workers configured')
     duration=sum((c.b-c.a)/c.rate for c in p.cuts)
     if len(p.shorts) not in (0,3) or any(x.end>duration+.001 or not .05<=x.end-x.start<=60.001 for x in p.shorts):raise HTTPException(422,'Invalid short range')
     if sum(m.size for m in p.media)>32*1024**3:raise HTTPException(413,'32 GiB job limit')
@@ -147,6 +153,7 @@ def create(p:Timeline,index:bool=False):
         data=p.model_dump();data['demo']=False
         con.execute("INSERT INTO jobs(id,state,created,total) VALUES(?,'uploading',?,?)",(j,int(time.time()),len(p.media) if index else len(p.cuts)))
         con.execute('INSERT INTO timings(job,kind) VALUES(?,?)',(j,'index' if index else 'render'))
+        if farm:con.execute('INSERT INTO routes(job) VALUES(?)',(j,))
         for i,m in enumerate(data['media']):
             m['name']=f'{i}.media'
             con.execute('INSERT INTO uploads VALUES(?,?,?)',(j,i,m['size']))
@@ -211,7 +218,7 @@ def index_result(j:str):
 
 @app.get('/api/metrics')
 def metrics():
-    output={'workers':WORKERS}
+    output={'workers':WORKERS,'privateWorkers':len(HOSTS)}
     with db() as con:
         for k in ('render','index'):
             rows=con.execute("SELECT started-submitted,finished-started FROM timings JOIN jobs ON id=job WHERE kind=? AND state='complete' AND finished IS NOT NULL",(k,)).fetchall()
@@ -240,7 +247,7 @@ def remove(j:str):
 def home():return FileResponse(ROOT/'index.html')
 @app.get('/{asset}')
 def static(asset:str):
-    if asset not in {'index.html','theme.css','polish.css','studio.js','speech.js','workbench.js','vault.js','tools.js','diagnostics.js','art.js','rank.js','queue.js','director.js','layers.js','projects.html','embed.js','retrieval.js'}:
+    if asset not in {'index.html','theme.css','polish.css','studio.js','speech.js','workbench.js','vault.js','tools.js','diagnostics.js','art.js','rank.js','queue.js','director.js','precise.js','intelligence.js','cloud.js','layers.js','projects.html','embed.js','retrieval.js'}:
         raise HTTPException(404)
     return FileResponse(ROOT/asset)
 if __name__=='__main__':
