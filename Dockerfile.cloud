@@ -1,0 +1,10 @@
+FROM python:3.12-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+WORKDIR /studio
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt && useradd -m editor
+COPY database database
+COPY cutframe.py server.py cloud.py ./
+ENV CUTFRAME_HOME=/tmp/cloud PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
+USER editor
+CMD ["python","cloud.py"]

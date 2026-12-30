@@ -91,7 +91,7 @@ def render(project, output, normalize):
             print('Encoding clip',i+1,'of',len(data['cuts']),flush=True)
             graph=root/'filter.txt'
             graph.write_text(';'.join(filters))
-            run(*inputs,'-filter_complex_threads',2,'-filter_complex_script',graph,'-map',vid,'-map','[a]','-t',duration,'-pix_fmt','yuv420p','-c:v','libx264','-preset','veryfast','-c:a','pcm_s16le','-ac',2,part)
+            run(*inputs,'-filter_complex_threads',2,'-filter_complex_script',graph,'-map',vid,'-map','[a]','-t',duration,'-pix_fmt','yuv420p','-c:v','libx264','-threads',2,'-preset','veryfast','-c:a','pcm_s16le','-ac',2,part)
             parts.append(f"file '{part.name}'")
         listing=root/'list.txt'
         listing.write_text('\n'.join(parts))
