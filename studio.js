@@ -38,7 +38,7 @@ function draw(){
  $('time').textContent=stamp(pos)+' / '+stamp(total());$('needle').style.left=pos/total()*100+'%'
 }
 function halt(){
- playing=false;run++;play.textContent='▶'
+ playing=false;run++;play.textContent='▶︎'
  for(let a of pool){a.v?.pause();a.bv?.pause()}
 }
 function seek(t){
@@ -175,7 +175,7 @@ function spoken(list,dedupe){
  let cues=pool[c.id].cues;if(!cues.length){out.push(c);continue}
  let last=c.a
  for(let q of cues){
- let a=Math.max(last,q.a-.07),b=Math.min(c.b,q.b+.1),key=q.text.toLowerCase().replace(/\W+/gu,' ')
+ let a=Math.max(last,q.a-.07),b=Math.min(c.b,q.b+.1),key=q.text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
  if(b-a<.06||dedupe&&seen.has(key))continue
  last=b;seen.add(key);out.push(slice(c,(a-c.a)/c.rate,(b-a)/c.rate))
  }
@@ -261,11 +261,11 @@ async function record(shorts=false){
  let done=new Promise(ok=>rec.onstop=ok)
  rec.start(1000);await toggle();rec.stop();await done;stream.getVideoTracks()[0].stop()
  if(pos<total()-.03)break
- results.push(new Blob(parts,{type:'video/webm'}))
+ let file=new Blob(parts,{type:'video/webm'});if(!file.size)throw Error('No frames received. Keep the tab active.');results.push(file)
  }
  }catch(e){msg('Export failed · '+e.message)}
  finally{halt();recording=false;$('app').inert=false;$('stop').hidden=true;ratio.selectedIndex=r;cuts=old;seek(0);aspect()}
- if(results.length){popup('<h3>Render complete</h3>');results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):'video')+' · '+(b.size/1e6).toFixed(1)+' MB';el.onclick=()=>save(b,'cutframe-'+(i+1)+'.webm');modal.append(el)})}
+ if(results.length){popup('<h3>Render complete</h3>');results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):'video')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.webm');modal.append(el)})}
 }
 document.onkeydown=e=>{
  if(modal.open||$('app').inert||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return
