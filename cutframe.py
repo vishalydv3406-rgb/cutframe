@@ -1,5 +1,5 @@
 """Offline companion. Run with Python 3.10+ and FFmpeg on PATH."""
-import argparse, json, subprocess, tempfile
+import os, argparse, json, subprocess, tempfile
 from pathlib import Path
 
 def run(*args):
@@ -29,10 +29,16 @@ def render(project, output, normalize):
     w,h=[(1280,720),(720,1280),(720,720)][data['ratio']]
     fit=(f'scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}' if w<h else
          f'scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2')
+    hosted=os.getenv('CUTFRAME_CLOUD')=='1'
+    encode=['-preset','ultrafast','-crf','24','-maxrate','2400k','-bufsize','4800k'] if hosted else ['-preset','veryfast']
     sources=[]
     for item in data['media']:
         path=(project.parent/item['name']).resolve()
         if path.parent!=project.parent.resolve() or not path.is_file(): raise ValueError(item['name'])
+        if hosted:
+            size=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',*media_args(path),str(path)],timeout=15)
+            width,height=map(int,size.strip().split(b',')[:2])
+            if width*height>3840*2160:raise ValueError('Source exceeds 4K')
         audio=subprocess.check_output(['ffprobe','-v','error','-select_streams','a:0','-show_entries','stream=index','-of','csv=p=0',*media_args(path),str(path)])
         sources.append((path,bool(audio.strip())))
     with tempfile.TemporaryDirectory() as tmp:
@@ -43,12 +49,12 @@ def render(project, output, normalize):
             speed=float(c['rate'])
             a,b=float(c['a']),float(c['b'])
             duration=(b-a)/speed
-            inputs=['-ss',a,'-t',b-a,*media_args(path),'-i',path]
+            inputs=['-threads',2,'-ss',a,'-t',b-a,*media_args(path),'-i',path]
             filters=[f'[0:v]setpts=(PTS-STARTPTS)/{speed},{fit},setsar=1,fps=30[base]']
             vid='[base]'
             if c['overlay'] is not None:
                 overlay=sources[c['overlay']][0]
-                inputs+=['-ss',float(c['offset']),'-t',duration,*media_args(overlay),'-i',overlay]
+                inputs+=['-threads',2,'-ss',float(c['offset']),'-t',duration,*media_args(overlay),'-i',overlay]
                 pip=min(80,max(0,float(c.get('fx',{}).get('pip',0))))
                 size=max(2,round(w*pip/200)*2)
                 height=max(2,round(size*9/32)*2)
@@ -91,7 +97,7 @@ def render(project, output, normalize):
             print('Encoding clip',i+1,'of',len(data['cuts']),flush=True)
             graph=root/'filter.txt'
             graph.write_text(';'.join(filters))
-            run(*inputs,'-filter_complex_threads',2,'-filter_complex_script',graph,'-map',vid,'-map','[a]','-t',duration,'-pix_fmt','yuv420p','-c:v','libx264','-threads',2,'-preset','veryfast','-c:a','pcm_s16le','-ac',2,part)
+            run(*inputs,'-filter_complex_threads',2,'-filter_complex_script',graph,'-map',vid,'-map','[a]','-t',duration,'-pix_fmt','yuv420p','-c:v','libx264','-threads',2,*encode,'-c:a','pcm_s16le','-ac',2,part)
             parts.append(f"file '{part.name}'")
         listing=root/'list.txt'
         listing.write_text('\n'.join(parts))
@@ -103,7 +109,7 @@ def render(project, output, normalize):
         if not 0<length<=60.001 or not 0<=begin<=86400:raise ValueError('Invalid short range')
         dest=output.parent/f'short-{i}.mp4' if project.name=='project.json' and project.parent==output.parent and output.name=='final.mp4' else output.with_name(output.stem+f'-short-{i}.mp4')
         if dest.exists():raise FileExistsError(dest)
-        run('-ss',begin,'-i',output,'-t',length,'-vf','scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1','-c:v','libx264','-threads',2,'-preset','veryfast','-c:a','aac','-movflags','+faststart',dest)
+        run('-ss',begin,'-i',output,'-t',length,'-vf','scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1','-c:v','libx264','-threads',2,*encode,'-c:a','aac','-movflags','+faststart',dest)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()
