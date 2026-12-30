@@ -26,13 +26,7 @@ function binView(){
 }
 function draw(){
  let c=cuts[idx],t=Math.max(0,pos-start(idx)),a=pool[c.id],over=pool[c.overlay],w=view.width,h=view.height
- let src=over&&t+c.offset<over.duration?over:a
- g.fillStyle='#080808';g.fillRect(0,0,w,h)
- if(src.art)scene(g,src,src===over?t+c.offset:c.a+t*c.rate,w,h)
- else{
- let v=src===over?src.bv:src.v
- if(v.readyState>=2){let z=(w<h?Math.max:Math.min)(w/v.videoWidth,h/v.videoHeight),x=v.videoWidth*z,y=v.videoHeight*z;g.drawImage(v,(w-x)/2,(h-y)/2,x,y)}
- }
+ paintFrame(c,t,w,h)
  let line=c.text||a.cues.find(q=>q.a<=c.a+t*c.rate&&q.b>c.a+t*c.rate)?.text
  if(line){g.font='bold '+Math.round(Math.min(w,h)*.047)+'px Arial';g.textAlign='center';let lines=[''],lh=Math.min(w,h)*.066
  for(let word of line.split(/\s+/)){let i=lines.length-1;if(lines[i]&&g.measureText(lines[i]+' '+word).width>w*.82)lines.push(word);else lines[i]=(lines[i]+' '+word).trim()}
@@ -62,7 +56,7 @@ async function toggle(){
  let c=cuts[idx],v=pool[c.id].v,b=pool[c.overlay]?.bv,base=start(idx),offset=pos-base
  if(v){
  v.playbackRate=c.rate;pool[c.id].gain.gain.value=c.vol
- v.currentTime=c.a+offset*c.rate
+ if(Math.abs(v.currentTime-c.a-offset*c.rate)>.002)v.currentTime=c.a+offset*c.rate
  if(b&&offset+c.offset<b.duration){b.currentTime=offset+c.offset;await b.play()}
  if(token!==run)break
  await v.play()
@@ -77,7 +71,11 @@ async function toggle(){
  if(token!==run)break
  v?.pause();b?.pause();pos=start(idx+1)
  if(idx===cuts.length-1){halt();draw();break}
- idx++;if(!recording)render()
+ idx++;if(!recording){
+ let blocks=tracks.querySelectorAll('.lane:nth-child(2) .block')
+ blocks[idx-1]?.classList.remove('selected');blocks[idx]?.classList.add('selected')
+ info.textContent=pool[cuts[idx].id].name
+ }
  }
  }catch(e){if(token===run){halt();msg(e.message)}}
 }
@@ -88,13 +86,14 @@ function render(){
  tracks.style.width=mag*100+'%';tracks.innerHTML='<div id="scale"></div><div id="needle"></div>'
  for(let i=0;i<=8;i++){let l=document.createElement('span');l.textContent=stamp(total()*i/8);$('scale').append(l)}
  $('scale').onclick=e=>seek((e.clientX-tracks.getBoundingClientRect().left)/tracks.clientWidth*total())
+ if(typeof pins==="function")pins()
  const fullDuration=total()
  for(let j=0;j<4;j++){
  let lane=document.createElement('div');lane.className='lane';tracks.insertBefore(lane,$('needle'))
  cuts.forEach((c,i)=>{
  let d=document.createElement('div'),a=pool[c.id],o=pool[c.overlay]
  d.className='block '+['',o?'':'empty',c.vol?'sound':'empty',c.text||a.cues.length?'sub':'empty'][j]+(i===idx&&!j?' selected':'')
- d.style.width=100*lengthOf(c)/total()+'%'
+ d.style.width=100*lengthOf(c)/fullDuration+'%'
  if(!j)d.style.backgroundImage='linear-gradient(#0009,transparent),url('+a.pic+')'
  d.textContent=[a.name+(c.rate!==1?' ×'+c.rate:''),o?.name||'＋',c.vol?(demo?'Silent demo':'Audio ×'+c.vol):'Muted',c.text||(a.cues.length?'SRT':'＋')][j]
  if(j===2&&!recording)waveform(d,c)
@@ -137,28 +136,29 @@ function inspect(){
  modal.close();edit(()=>cuts[idx]=n)
  }
 }
-async function ingest(list){
+async function ingest(list,replace=false){
  if(importing||recording)return
- importing=true;halt();let added=[]
+ importing=true;halt();let added=[];$('app').inert=true
  try{
  ctx??=new AudioContext();bus??=ctx.createMediaStreamDestination()
  for(let file of list){
  let v=document.createElement('video');v.src=URL.createObjectURL(file);v.playsInline=true
  msg('Opening '+file.name)
- try{await new Promise((ok,no)=>{v.onloadeddata=ok;v.onerror=no})
+ try{await readVideo(v)
  if(!Number.isFinite(v.duration)||!v.videoWidth)throw Error()
  let bv=v.cloneNode();bv.muted=true;let gain=ctx.createGain();ctx.createMediaElementSource(v).connect(gain);gain.connect(ctx.destination);gain.connect(bus)
- let a={file,name:file.name,duration:v.duration,v,bv,gain,cues:[],id:(demo?0:pool.length)+added.length}
+ let a={file,name:file.name,duration:v.duration,v,bv,gain,cues:[],id:(demo||replace?0:pool.length)+added.length}
  v.onseeked=bv.onseeked=()=>{if(!playing&&pool.includes(a))draw()};thumb(a);added.push(a)
  }catch{URL.revokeObjectURL(v.src);alert('Cannot read '+file.name+'. Try H.264 MP4.')}
  }
- if(!added.length)return
- if(demo){projectId=projectName="";$("session").textContent="Local session";cuts=[];pool=[];past=[];future=[];demo=false;mode.textContent='Local footage';$('title').textContent='My edit';hint.textContent='Hover to append or overlay footage. Save your timeline from Project before closing.'}
+ if(!added.length||replace&&added.length!==list.length){added.forEach(release);return false}
+ if(demo||replace){pool.forEach(release);remember=false;versions=[];lastSaved="";projectId=projectName="";$("session").textContent="Local session";cuts=[];pool=[];past=[];future=[];demo=false;mode.textContent='Local footage';$('title').textContent='My edit';hint.textContent='Hover to append or overlay footage. Save your timeline from Project before closing.'}
  pool.push(...added);binView()
  let append=()=>added.forEach(a=>cuts.push(clip(a.id)))
  if(cuts.length)edit(append,cuts.length);else{append();seek(0)}
  msg('Imported '+added.length+' videos. Load an SRT to edit by spoken phrases or remove pauses.')
- }finally{importing=false;files.value=''}
+ if(!replace)await keepFiles();return true
+ }finally{importing=false;files.value='';$('app').inert=false}
 }
 files.onchange=()=>ingest([...files.files]);library.ondragover=e=>e.preventDefault();library.ondrop=e=>{e.preventDefault();ingest([...e.dataTransfer.files])}
 srt.onchange=async()=>{
@@ -188,8 +188,8 @@ function spoken(list,dedupe){
  }
  return out
 }
-async function highlights(list,target){
- let samples=[],step=Math.max(4,total()/180),base=0
+async function highlights(list,target,windowSize=4){
+ let samples=[],step=Math.max(windowSize,total()/180),base=0
  let tiny=document.createElement('canvas');tiny.width=24;tiny.height=14;let p=tiny.getContext('2d',{willReadFrequently:true})
  for(let c of list){
  let a=pool[c.id],v=a.bv,prev
@@ -221,7 +221,7 @@ function save(blob,name){
 }
 function restore(p,key=''){
  if(p.demo!==demo||p.media.length!==pool.length||p.media.some((a,i)=>!Number.isFinite(a.duration)||a.name!==pool[i].name||Math.abs(a.duration-pool[i].duration)>.1||!Array.isArray(a.cues)||a.cues.some(q=>typeof q.text!=='string'||!Number.isFinite(q.a)||!Number.isFinite(q.b)||q.b<=q.a||q.a<0))||!Array.isArray(p.cuts)||!p.cuts.length||![0,1,2].includes(p.ratio)||p.cuts.some(c=>!Number.isInteger(c.id)||!pool[c.id]||![c.a,c.b,c.rate,c.vol,c.offset].every(Number.isFinite)||c.a<0||c.b<=c.a||c.b>pool[c.id].duration+.001||c.rate<.25||c.rate>4||c.vol<0||c.vol>2||c.offset<0||typeof c.text!=='string'||c.overlay!==null&&(!Number.isInteger(c.overlay)||!pool[c.overlay])))throw Error()
- modal.close();halt();projectId=key;projectName=typeof p.name==='string'&&p.name?p.name:'My edit'
+ modal.close();halt();versions=[];lastSaved="";remember=false;projectId=key;projectName=typeof p.name==='string'&&p.name?p.name:'My edit'
  $('title').textContent=projectName;$('session').textContent=key?'✓ Saved locally':'Local session'
  p.media.forEach((a,i)=>pool[i].cues=a.cues);ratio.selectedIndex=p.ratio
  past=[];future=[];cuts=p.cuts;seek(0);aspect();msg('Restored '+projectName)
@@ -263,9 +263,10 @@ async function record(shorts=false){
  }catch(e){msg('Export failed · '+e.message)}
  finally{halt();recording=false;$('app').inert=false;$('stop').hidden=true;ratio.selectedIndex=r;cuts=old;seek(previous);aspect();render();draw()}
  if(results.length){popup('<h3>Render complete</h3>');results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):'video')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.'+ext);modal.append(el)})}
+ return results[0]
 }
 document.onkeydown=e=>{
- if(modal.open||$('app').inert||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return
+ if(modal.open||$('app').hidden||$('app').inert||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return
  if(e.code==='Space'){e.preventDefault();toggle()}
  if(e.ctrlKey||e.metaKey){
   if(e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?redo:undo).click()}
@@ -279,4 +280,3 @@ document.onkeydown=e=>{
  
  
 }
-binView();seek(0)

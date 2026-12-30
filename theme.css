@@ -18,3 +18,38 @@ body #time,body #scale{font-family:'JetBrains Mono',monospace}
 body dialog{animation:enter .15s ease-out}
 @keyframes enter{from{transform:translateY(6px);opacity:.5}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#work{font-size:12px;max-width:145px}
+body #previewBar{gap:4px;justify-content:flex-end}
+#previewBar small{margin-right:auto}
+body[data-layout=quick] #ask,body[data-layout=quick] #chips,body[data-layout=quick] #assistant>.tag,body[data-layout=quick] #assistant>h3,body[data-layout=ai] #presets,body[data-layout=pro] #presets,body:not([data-layout=pro]) #pro{display:none}
+#assistant .tools{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#assistant .tools button{font-size:12px}
+#presets button,#pro button{width:100%;margin-bottom:7px;text-align:left}
+#pro{margin-bottom:10px}
+body #library,body #assistant{scrollbar-width:thin}
+header strong{white-space:nowrap}
+#scale .pin{position:absolute;background:var(--ai);width:9px;height:9px;transform:rotate(45deg);border:none;padding:0;border-radius:1px;top:29px;display:block}
+#scale{position:relative}
+#controls label{display:grid;grid-template-columns:108px 1fr 44px;gap:10px;align-items:center;margin:13px 2px}
+#controls output{text-align:right}
+#commands button{display:block;text-align:left;width:96%}
+#modal:has(#controls){margin-right:2%;max-width:390px}
+#modal:has(#controls)::backdrop{background:#0001}
+#hero{max-width:1220px;margin:auto;padding:5vh 5vw}
+#hero h1{letter-spacing:-.06em;line-height:1.03;font-size:clamp(38px,5vw,85px);max-width:15ch;margin:28px 0}
+#hero em{color:#b299ff;font-style:normal}
+#hero .pair{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:42px}
+#hero canvas{max-height:none;width:100%}
+#hero p{font-size:16px;line-height:1.6;color:var(--m)}
+#hero .row{flex-wrap:wrap}
+#hero details{padding:16px 0;border-top:1px solid var(--b);cursor:pointer}
+#hero figure{margin:0;background:#191921;border-radius:16px;border:1px solid #444256;padding:12px;box-shadow:0 18px 90px #6856bf2b}
+#hero figcaption{color:#b4b4cc;font-size:12px;margin:10px 0}
+#hero form{padding:10px;background:var(--surface);display:flex;align-items:center}
+#hero form input{flex:1;border:none}
+@media(min-width:961px){body[data-fold=true] main{grid-template-columns:0 minmax(0,1fr) clamp(292px,24vw,390px)}body[data-fold=true] #library{padding:0;overflow:hidden;visibility:hidden}}
+@media(max-width:960px){#hero .pair{grid-template-columns:1fr}header{height:auto}#previewBar button{font-size:11px;padding:5px}#previewBar small{font-size:10px}#assistant #chips{max-height:85px;overflow:auto}}
+body header .logo{background:var(--l);border:0;padding:0;border-radius:0}
+#looks{flex-wrap:wrap;gap:0}
+#looks button{padding:4px 6px}
+#hero[hidden],#app[hidden]{display:none}

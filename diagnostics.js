@@ -1,0 +1,47 @@
+// Opt-in smoke test in a new tab. Only synthetic media and a unique temporary draft are used.
+async function diagnostic(){
+ if(!demo||projectId)return
+ const output=document.createElement('pre')
+ document.body.prepend(output);output.style='white-space:pre-wrap;padding:20px;font:14px monospace'
+ const log=text=>output.textContent+=text+'\n'
+ const pass=(value,name)=>{if(!value)throw Error(name);log('PASS '+name)}
+ let key='cutframe:v3:'+crypto.randomUUID()
+ try{
+  log('Browser diagnostics · '+navigator.userAgent)
+  const ready=performance.now()
+  log('Navigation to test start '+Math.round(ready)+' ms')
+  let mime=['video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))
+  let stream=view.captureStream(30),rec=new MediaRecorder(stream,{mimeType:mime}),chunks=[]
+  rec.ondataavailable=e=>chunks.push(e.data)
+  let done=new Promise(ok=>rec.onstop=ok)
+  rec.start()
+  for(let i=0;i<45;i++){pos=i/30;draw();await new Promise(ok=>setTimeout(ok,34))}
+  rec.stop();await done;stream.getTracks().forEach(t=>t.stop())
+  const video=new File(chunks,'sample.'+mime.slice(6),{type:mime})
+  pass(video.size>500,'Recorded real sample '+video.size+' bytes')
+  pass(await ingest([video])&&cuts.length===1,'Video import')
+  let duration=total(),begin=performance.now()
+  seek(duration/2);split();move(-1);edit(()=>cuts[0].text='Playback test');applyLook('Mono')
+  pass(cuts.length===2&&Math.abs(total()-duration)<.01,'Split, reorder, caption, grade · '+(performance.now()-begin).toFixed(1)+' ms combined')
+  remember=true;projectId=key;projectName='Temporary smoke test';autosave();await keepFiles()
+  const draft=JSON.parse(localStorage.getItem(key))
+  pass((await vault(key,'get'))[0].size===video.size,'IndexedDB media storage')
+  let files=await vault(key,'get');pass(await ingest(files,true),'Reload stored file')
+  restore(draft,key)
+  pass(cuts[0].text==='Playback test'&&cuts[0].fx.saturation===0,'Restore timeline')
+  await plan('Make the hook faster')
+  $('commitEdit').click();pass(total()<duration,'Review and apply instruction')
+  historyStep(past,future);pass(Math.abs(total()-duration)<.01,'Undo')
+  exportsMenu();$('format').value=mime.slice(6)==='mp4'?'MP4':'WebM'
+  const result=await record()
+  pass(result?.size>0,'Encoded '+mime+' · '+result?.size+' bytes')
+  const probe=document.createElement('video');probe.muted=true;probe.src=URL.createObjectURL(result)
+  await readVideo(probe)
+  pass(probe.videoWidth===1280&&Math.abs(probe.duration-duration)<.8,'Reopen export · '+probe.videoWidth+'×'+probe.videoHeight+' · '+probe.duration.toFixed(2)+' s')
+  await probe.play();await new Promise(ok=>setTimeout(ok,250));pass(probe.currentTime>0,'Playback advances')
+  probe.pause();URL.revokeObjectURL(probe.src)
+  log('DONE · Reload without #check to edit.')
+ }catch(e){log('FAILED '+e.message+' '+e.stack)}
+ finally{projectId='';remember=false;localStorage.removeItem(key);await vault(key,'delete').catch(()=>{});if(modal.open)modal.close()}
+}
+if(location.hash==='#check')diagnostic()

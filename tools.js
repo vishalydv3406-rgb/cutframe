@@ -25,7 +25,7 @@ function excludeInterval(a,b){
  modal.close();edit(()=>cuts=list,0);seek(Math.min(total(),a));msg('Removed '+(b-a).toFixed(2)+' seconds. Undo restores it.')
 }
 function transcript(){
- popup('<h3>Timeline transcript</h3><input class="wide" id="findText" placeholder="Find a phrase…" aria-label="Search transcript"><p id="matches"></p><div id="lines"></div><button onclick="captionsFile()">Export SRT</button><button onclick="modal.close();srt.click()">Load SRT</button>')
+ popup('<h3>Timeline transcript</h3><input class="wide" id="findText" placeholder="Find a phrase…" aria-label="Search transcript"><p id="matches"></p><div id="lines"></div><button onclick="captionsFile()">SRT</button><button onclick="textFile(\'vtt\')">VTT</button><button onclick="textFile(\'txt\')">TXT</button><button onclick="textFile(\'json\')">JSON</button><button onclick="modal.close();srt.click()">Load SRT</button>')
  let rows=timelineCues()
  function show(){
   let found=rows.filter(q=>q.text.toLowerCase().includes($('findText').value.toLowerCase()))
@@ -61,11 +61,11 @@ function analyze(samples){
  if(first!==null&&samples.length/16000-first>=.6)quiet.push([first+.1,samples.length/16000])
  return {peaks,quiet,max}
 }
-function cutSilence(list){
+function cutSilence(list,minimum=0){
  return list.flatMap(c=>{
   let at=c.a,out=[]
   for(let [a,b] of pool[c.id].analysis?.quiet||[]){
-   if(b<=at||a>=c.b)continue
+   if(b-a+.2<minimum||b<=at||a>=c.b)continue
    if(a-at>.05)out.push(slice(c,(at-c.a)/c.rate,(a-at)/c.rate))
    at=Math.max(at,b)
   }
@@ -132,25 +132,29 @@ function snapshot(){
 function autosave(){
  if(!projectId||recording)return
  try{
-  localStorage.setItem(projectId,JSON.stringify(snapshot()))
+  saveVersion()
   $('session').textContent='✓ Saved locally'
  }catch{$('session').textContent='Storage full';msg('Download the project JSON to keep these changes.')}
 }
 function projects(){
- popup('<h3>My projects</h3><p class="note">Save a named draft to enable autosave on this device. Drafts include filenames and captions. Reimport original footage in order to reopen a saved edit.</p><input id="draftName" maxlength="60" placeholder="Project name"><button id="storeDraft" class="accent">Save copy</button><div id="drafts"></div><hr><button onclick="project()">Import / export JSON</button><button onclick="location.reload()">Restart with demo</button>')
+ popup('<h3>My projects</h3><p class="note">Save a named draft to enable autosave on this device. Drafts include filenames and captions. Enable offline media to reopen without reimporting. This stores a copy of your footage in this browser until deleted or evicted. Keep a separate backup.</p><input id="draftName" maxlength="60" placeholder="Project name"><button id="storeDraft" class="accent">Save copy</button><p><label><input type="checkbox" id="rememberFiles"> Include original videos on this device</label></p><button onclick="showVersions()">Version history</button><div id="drafts"></div><hr><button onclick="project()">Import / export JSON</button><button onclick="location.reload()">Restart with demo</button>')
  $('draftName').value=projectName||$('title').textContent
- $('storeDraft').onclick=()=>{
+ $('rememberFiles').disabled=demo;$('storeDraft').onclick=async()=>{
   let name=$('draftName').value.trim();if(!name)return
-  projectId='cutframe:v3:'+crypto.randomUUID();projectName=name;$('title').textContent=name
-  autosave();modal.close()
+  remember=!demo&&$('rememberFiles').checked;versions=[];lastSaved='';projectId='cutframe:v3:'+crypto.randomUUID();projectName=name;$('title').textContent=name
+  autosave();modal.close();if(lastSaved)await keepFiles()
  }
  try{
  let entries=Object.keys(localStorage).filter(k=>k.startsWith('cutframe:v3:')).map(k=>[k,JSON.parse(localStorage[k])]).sort((a,b)=>b[1].updated-a[1].updated)
  for(let [key,p] of entries){
   let row=document.createElement('div');row.className='row metric';let b=document.createElement('button');b.className='grow'
   b.textContent=p.name+' · '+p.cuts.length+' clips · '+new Date(p.updated).toLocaleDateString()
-  b.onclick=()=>{try{restore(p,key)}catch{alert('Open with '+(p.demo?'the demo':p.media.map(a=>a.name).join(', '))+' loaded first.')}}
-  let x=document.createElement('button');x.textContent='Delete';x.onclick=()=>{if(confirm('Delete this local draft?')){localStorage.removeItem(key);row.remove();if(projectId===key){projectId='';$('session').textContent='Local session'}}}
+  b.onclick=()=>openDraft(p,key)
+  let x=document.createElement('button');x.textContent='Delete';x.onclick=async()=>{if(confirm('Delete this draft, all its versions and locally cached video copies?')){
+   await saving
+   try{if(p.remember)await vault(key,'delete')}catch{alert('Could not remove cached media. Please retry.');return}
+   localStorage.removeItem(key);row.remove();if(projectId===key){projectId='';versions=[];remember=false;$('session').textContent='Local session'}
+  }}
   row.append(b,x);$('drafts').append(row)
  }
  }catch{$('drafts').textContent='Local drafts unavailable. Use JSON instead.'}
@@ -173,7 +177,9 @@ function reviewEdit(list,steps){
 async function plan(raw){
  if(importing||recording)return
  halt()
- const q=raw.toLowerCase(),n=q.match(/(\d+(?:\.\d+)?)\s*-?\s*(min|sec|s\b|m\b)/),steps=[]
+ const q=raw.toLowerCase().replace(/\beight minutes?\b/g,'8 minutes').replace(/\btwo seconds?\b/g,'2 seconds')
+ const threshold=q.match(/(?:longer than|over|above)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|s\b)/)
+ const n=q.replace(threshold?.[0]||'','').match(/(\d+(?:\.\d+)?)\s*-?\s*(min|sec|s\b|m\b)/),steps=[]
  let list=clone(cuts)
  try{
   if(/b-roll|broll/.test(q)){
@@ -182,10 +188,11 @@ async function plan(raw){
    list[idx].overlay=id;list[idx].offset=0;steps.push('B-roll over selected clip · '+pool[id].name)
   }
   if(/pause|repeat|silence/.test(q)){
-   if(list.some(c=>pool[c.id].cues.length)&&!(/silence/.test(q)&&list.some(c=>pool[c.id].analysis))){
+   if(threshold&&!list.some(c=>pool[c.id].analysis))throw Error("Analyze audio before setting a silence threshold.")
+   if(!threshold&&list.some(c=>pool[c.id].cues.length)&&!(/silence/.test(q)&&list.some(c=>pool[c.id].analysis))){
     list=spoken(list,/repeat/.test(q));steps.push(/repeat/.test(q)?'Keep speech and remove repeated lines.':'Keep timed speech with short handles.')
    }else if(!/repeat/.test(q)&&list.some(c=>pool[c.id].analysis)){
-    list=cutSilence(list);steps.push('Cut quiet gaps in analyzed sources.')
+    list=cutSilence(list,Number(threshold?.[1]||0));steps.push('Cut quiet gaps in analyzed sources.')
    }else throw Error('Load SRT or use Audio lab first. Repeated takes require transcripts.')
   }
   if(/normaliz|normalis/.test(q)){
@@ -201,8 +208,9 @@ async function plan(raw){
   if(n){
    let target=+n[1]*(n[2][0]==='m'?60:1),available=list.reduce((s,c)=>s+lengthOf(c),0)
    if(target<.1||target>=available)throw Error('The proposed edit has '+available.toFixed(2)+' seconds. Choose a shorter target.')
-   $('app').inert=true;list=await highlights(list,target);steps.push('Select '+target+' seconds by visual change and transcript diversity.')
+   $('app').inert=true;list=await highlights(list,target,/cinematic/.test(q)?9:/fast/.test(q)?2:4);steps.push('Select '+target+' seconds by visual change and transcript diversity.')
   }
+  if(/cinematic/.test(q)){list.forEach(c=>c.fx={...looks.Cinema,fade:.3});steps.push('Apply cinema grade and 0.3 s fades.')}
   if(!steps.length)throw Error('Try “Faster hook and a 15-second cut”, “Mute”, “Normalize audio” or “Remove repeated takes”.')
   if(!list.length)throw Error('No usable segments. Edit unchanged.')
   msg('Plan ready · review before applying.');reviewEdit(list,steps)
