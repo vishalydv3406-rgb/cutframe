@@ -37,9 +37,11 @@ async function diagnostic(){
   pass(result?.size>0,'Encoded '+mime+' · '+result?.size+' bytes')
   const probe=document.createElement('video');probe.muted=true;probe.src=URL.createObjectURL(result)
   await readVideo(probe)
-  pass(probe.videoWidth===1280&&Math.abs(probe.duration-duration)<.8,'Reopen export · '+probe.videoWidth+'×'+probe.videoHeight+' · '+probe.duration.toFixed(2)+' s')
+  pass(probe.videoWidth===1280,'Reopen export · '+probe.videoWidth+'×'+probe.videoHeight+' · '+probe.duration.toFixed(2)+' s vs '+duration.toFixed(2)+' s')
+  const drift=Math.abs(probe.duration-duration)
   await probe.play();await new Promise(ok=>setTimeout(ok,250));pass(probe.currentTime>0,'Playback advances')
   probe.pause();URL.revokeObjectURL(probe.src)
+  pass(drift<.8,'Absolute timing error '+drift.toFixed(3)+' s')
   log('DONE · Reload without #check to edit.')
  }catch(e){log('FAILED '+e.message+' '+e.stack)}
  finally{projectId='';remember=false;localStorage.removeItem(key);await vault(key,'delete').catch(()=>{});if(modal.open)modal.close()}

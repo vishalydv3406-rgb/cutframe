@@ -52,7 +52,7 @@ async function wakeAudio(){
  try{await Promise.race([ctx.resume(),new Promise((_,fail)=>{timer=setTimeout(()=>fail(Error('Click Play to enable browser audio, then retry.')),4000)})])}
  finally{clearTimeout(timer)}
 }
-async function toggle(){
+async function toggle(rec=null){
  if(playing)return halt()
  if(pos>=total()-.02)seek(0)
  let token=++run;playing=true;play.textContent='Ⅱ'
@@ -67,14 +67,18 @@ async function toggle(){
  if(token!==run)break
  await v.play()
  }
+ if(token!==run)break
+ if(rec?.state==='inactive')rec.start(1000)
+ else if(rec?.state==='paused')rec.resume()
  let begin=performance.now()
  while(token===run){
  let elapsed=v?(v.currentTime-c.a)/c.rate:offset+(performance.now()-begin)/1000
  pos=base+Math.max(0,Math.min(lengthOf(c),elapsed));draw()
- if(elapsed>=lengthOf(c)-.006||v?.ended)break
+ if(elapsed>=lengthOf(c)-.006||v?.ended||rec&&offset+(performance.now()-begin)/1000>=lengthOf(c))break
  await new Promise(requestAnimationFrame)
  }
  if(token!==run)break
+ if(rec?.state==="recording"&&idx<cuts.length-1)rec.pause()
  v?.pause();b?.pause();pos=start(idx+1)
  if(idx===cuts.length-1){halt();draw();break}
  idx++;if(!recording){
@@ -263,7 +267,10 @@ async function record(shorts=false){
  let rec=new MediaRecorder(stream,{mimeType:'video/'+ext,videoBitsPerSecond:4500000*scale*scale}),parts=[]
  rec.ondataavailable=e=>parts.push(e.data)
  let done=new Promise(ok=>rec.onstop=ok)
- rec.start(1000);await toggle();rec.stop();await done;stream.getVideoTracks()[0].stop()
+ try{
+  await toggle(rec)
+  if(rec.state!=='inactive'){rec.stop();await done}
+ }finally{stream.getVideoTracks()[0].stop()}
  if(pos<total()-.03)break
  let file=new Blob(parts,{type:rec.mimeType});if(!file.size)throw Error('No frames received. Keep the tab active.');results.push(file)
  }
