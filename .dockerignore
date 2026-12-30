@@ -1,0 +1,9 @@
+*
+!*.js
+!*.css
+!index.html
+!cutframe.py
+!server.py
+!requirements.txt
+!database
+!database/001.sql

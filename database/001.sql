@@ -1,0 +1,11 @@
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS jobs(
+ id TEXT PRIMARY KEY, state TEXT NOT NULL, created INTEGER NOT NULL,
+ done INTEGER DEFAULT 0, total INTEGER NOT NULL, error TEXT DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS uploads(
+ job TEXT REFERENCES jobs(id) ON DELETE CASCADE,
+ slot INTEGER NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY(job,slot)
+);
+CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state,created);
+PRAGMA user_version=1;

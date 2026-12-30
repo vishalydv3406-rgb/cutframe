@@ -1,0 +1,13 @@
+services:
+  studio:
+    build: .
+    ports: ["127.0.0.1:8765:8765"]
+    volumes: ["renders:/data"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 4g
+    pids_limit: 256
+volumes:
+  renders:
