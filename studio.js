@@ -168,7 +168,7 @@ async function ingest(list,replace=false){
  try{await readVideo(v)
  if(!Number.isFinite(v.duration)||!v.videoWidth)throw Error()
  let bv=v.cloneNode();bv.muted=true;let gain=ctx.createGain();ctx.createMediaElementSource(v).connect(gain);gain.connect(ctx.destination);gain.connect(bus)
- let a={file,name:file.name,duration:v.duration,v,bv,gain,cues:[],id:(demo||replace?0:pool.length)+added.length}
+ let a={file,silent:await videoOnly(file),name:file.name,duration:v.duration,v,bv,gain,cues:[],id:(demo||replace?0:pool.length)+added.length}
  v.onseeked=bv.onseeked=()=>{if(!playing&&pool.includes(a))draw()};thumb(a);added.push(a)
  }catch{URL.revokeObjectURL(v.src);alert('Cannot read '+file.name+'. Try H.264 MP4.')}
  }
@@ -288,7 +288,7 @@ async function record(shorts=false){
  }
  if(!cuts.length)break
  seek(0)
- let stream=view.captureStream(30);if(bus)stream.addTrack(bus.stream.getAudioTracks()[0])
+ let stream=view.captureStream(30);if(bus&&(bed||cuts.some(c=>!pool[c.id].silent&&!pool[c.id].art&&c.vol)))stream.addTrack(bus.stream.getAudioTracks()[0])
  let rec=new MediaRecorder(stream,{mimeType:'video/'+ext,videoBitsPerSecond:4500000*scale*scale}),parts=[]
  rec.ondataavailable=e=>parts.push(e.data)
  let done=new Promise(ok=>rec.onstop=ok)

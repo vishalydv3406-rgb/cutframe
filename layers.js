@@ -48,3 +48,22 @@ function layerPanel(){
   }catch{alert('Use a PNG, JPEG or WebP image.')}
  }
 }
+// Avoid an independent silent Web Audio clock for confirmed video-only MP4s.
+// Keep audio whenever a box is unfamiliar, malformed, or too large to inspect.
+async function videoOnly(file){
+ if(file.type!=='video/mp4')return false
+ try{
+  for(let n=0,at=0;n<48&&at+8<=file.size;n++){
+   const header=new DataView(await file.slice(at,at+8).arrayBuffer())
+   const size=header.getUint32(0)
+   if(size<8||at+size>file.size)return false
+   if(header.getUint32(4)===0x6d6f6f76){
+    if(size>4194304)return false
+    const info=new TextDecoder('latin1').decode(await file.slice(at,at+size).arrayBuffer())
+    return info.includes('vide')&&info.includes('hdlr')&&!info.includes('soun')
+   }
+   at+=size
+  }
+ }catch{}
+ return false
+}
