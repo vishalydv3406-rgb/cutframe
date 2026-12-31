@@ -1,6 +1,6 @@
 # CutFrame AI
 
-[Upload and auto-edit](https://vishalydv3406-rgb.github.io/cutframe/) · Choose a video to immediately create a vertical highlight with music in your browser. Drag in your own song alongside it, or adjust the soundtrack after previewing. Open Edit preferences for three Reels or full video cleanup. [Workflow and limits](docs/ADVANCED.md#upload-and-auto-edit)
+[Upload and auto-edit](https://vishalydv3406-rgb.github.io/cutframe/) · Choose a video for a continuous 60-second excerpt or the full clip if shorter. Preview four original music loops, change the start and search spoken keywords locally. Drag in your own song alongside it, or adjust the soundtrack after previewing. Open Edit preferences for three Reels or full video cleanup. [Workflow and limits](docs/ADVANCED.md#upload-and-auto-edit)
 
 [Open Magic Reels](https://vishalydv3406-rgb.github.io/cutframe/#reels) · Build a vertical highlight, preview Lift and apply the edit to your timeline. Browser export preserves music and animated captions.
 [Voice benchmark](https://vishalydv3406-rgb.github.io/cutframe/speaker-check.html) · [Portable backups and split exports](docs/ADVANCED.md#portable-recovery-and-independent-render-tasks) · [Optional Docker AI setup](docs/ADVANCED.md#optional-container-setup-for-both-workstation-models)

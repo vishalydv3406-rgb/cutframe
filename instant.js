@@ -9,18 +9,21 @@
  <div id="inLeft">
  <small id="inLabel">✦　AUTO EDIT</small>
  <h1 id="inTitle">Drop a video.<br><em>Get a Reel.</em></h1>
- <p id="inNote">We’ll pick highlights, time the cuts to music and frame your video for a vertical screen.</p>
+ <p id="inNote">Keep one continuous moment, up to 60 seconds. Choose music here or use your own.</p>
  <div id="inDrop"><button id="inPick" class="inPrimary">↑　Choose video</button><span>or drop clips here to start</span></div>
  <input type="file" id="inFiles" hidden multiple accept="video/*,audio/*">
  <input type="file" id="inMusic" hidden accept="${songTypes}">
  <div id="inActions" hidden>
- <div id="inVersions"></div>
- <div class="inRow" id="inStyles"><button data-look="smart">Auto</button><button data-look="pulse">Beat</button><button data-look="cinema">Cinema</button><button data-look="story">Story</button></div>
+ <div id="inVersions"></div><div id="momentBox"><b id="momentRange"></b><input id="momentStart" type="range" min="0" step=".1" aria-label="Start in source"><div id="momentReason"></div></div>
+ <div class="inRow" id="inStyles"><button data-look="smart">One scene</button><button data-look="pulse">Beat montage</button><button data-look="cinema">Cinema mix</button></div>
  </div>
- <div class="inRow"><button id="inSong">♫　Add your song</button><button id="inSound" title="Song settings" hidden>Adjust</button></div>
+ <div class="inRow"><button id="inCatalog">♫　Choose music</button><button id="inSong">Upload song</button><button id="inSound" title="Song settings" hidden>Adjust</button></div>
  <details id="inOptions"><summary>Edit preferences</summary>
+ <label>Find spoken topic<input id="inTopic" placeholder="Optional keyword" maxlength="90"></label>
+ <label>Use transcript<input id="inSpeech" type="checkbox"></label>
+ <small class="inHint">Topic or transcript downloads a local speech model on first use. Up to 20 min and 200 MiB per file.</small>
  <label>Output<select id="inMode"><option value="one">One Reel</option><option value="three">Three Reels</option><option value="full">Full video</option></select></label>
- <label id="inDuration">Max length<select id="inLength"><option value="0">Auto</option><option>8</option><option>15</option><option>30</option><option>45</option><option>60</option></select></label>
+ <label id="inDuration">Max length<select id="inLength"><option>8</option><option>15</option><option>30</option><option>45</option><option selected>60</option></select></label>
  <label id="inFitLabel">Keep full frame<input id="inFit" type="checkbox"></label>
  <label>Mute camera audio<input id="inMute" type="checkbox"></label>
  <label>Music level<input id="inGain" type="range" min="0" max="100" value="20"></label>
@@ -39,7 +42,7 @@
  const home=view.parentNode
  let input=null,style='smart',busy=false,ready=false,dirty=false
  const info=t=>$('inInfo').textContent=t
- const song=()=>{$('inSong').textContent=bed?'♫　'+bed.name:'♫　Add your song';$('inSound').hidden=!bed}
+ const song=()=>{$('inCatalog').textContent=bed?'♫ '+bed.name.replace(/\.mp3$/i,''):'♫ Choose music';$('inSound').hidden=!bed}
  const poster=$('inArt'),p=poster.getContext('2d')
  p.drawImage(pool[0].art,420,0,510,900,0,0,540,960)
  $('inBars').innerHTML=Array.from({length:56},(_,i)=>'<i style="height:'+Math.round(6+30*Math.sin(i*7)**2*Math.cos(i*.34)**2)+'px"></i>').join('')
@@ -63,8 +66,76 @@
  document.addEventListener('keydown',e=>{
   if(!root.hidden&&ready&&!modal.open&&!busy&&!recording&&e.code==='Space'&&!/BUTTON|INPUT|SELECT|SUMMARY/.test(e.target.tagName)){e.preventDefault();playNow()}
  })
+  function showMoment(){
+  const first=cuts[0],asset=pool[first.id],end=cuts.at(-1).b
+  $('momentBox').hidden=!first.continuous
+  if(!first.continuous)return
+  const slider=$('momentStart')
+  slider.max=Math.max(0,asset.duration-total());slider.value=first.a;slider.hidden=slider.max<.1||autoVersions.length>0
+  $('momentRange').textContent=asset.name+' · '+stamp(first.a)+' – '+stamp(end)
+  const speech=$('inSpeech').checked||$('inTopic').value.trim()
+  $('momentReason').textContent=first.manual?'Your selected range':first.reason?
+   ($('inTopic').value.trim()&&!first.matched?'No keyword match · ':'')+first.reason:
+   (speech?'Transcript unavailable · ':'')+(slider.max<.1?'Whole recording':autoVersions.length?'Separate source range':asset.analysis?'Audio pauses & picture quality':'Visual selection · drag to change start')
+  $('inNote').textContent=total().toFixed(1)+'s · Continuous video · 9:16'
+ }
+ $('momentStart').oninput=e=>{
+  halt()
+  const t=+e.target.value
+  $('momentRange').textContent=stamp(t)+' – '+stamp(t+total())
+ }
+ $('momentStart').onchange=e=>{
+  const delta=+e.target.value-cuts[0].a
+  edit(()=>{cuts=cuts.map(c=>({...c,manual:true,a:c.a+delta,b:c.b+delta}))},0)
+  summary();playNow()
+ }
+ function updateMusic(){
+  song()
+  const volume=+$('inGain').value/100
+  if(bed){mixLevel=volume;bed.gain.gain.value=volume}
+  for(const group of [cuts,...autoVersions])if(ready)for(const c of group)c.reelMix=volume
+  info(volume?'Music · '+(bed?.name||'Lift'):'Music off')
+  if(ready){halt();seek(0);playNow()}
+ }
+ $('inCatalog').onclick=()=>{
+  const options=[['lift','Lift','Bright pop'],['chai','Chai','Lo-fi · soft tabla'],['dawn','Dawn','Cinematic piano'],['drift','Drift','Energetic funk']]
+  popup('<h3>Choose music</h3><p>Original instrumental loops · Preview before applying</p><div id="trackRows"></div><p id="musicNotice" role="status"></p><button id="noSong">No music</button> <button id="ownSong">Upload song</button>')
+  const rows=$('trackRows'),notice=$('musicNotice'),player=new Audio()
+  player.loop=true;player.volume=.5
+  let last=null
+  function stop(){player.pause();if(last)last.textContent='Preview';last=null}
+  modal.addEventListener('close',stop,{once:true})
+  for(const [key,name,mood] of options){
+   const row=document.createElement('div')
+   row.innerHTML='<div><b>'+name+'</b><br><small>'+mood+'</small></div><button>Preview</button><button class="accent">Use '+name+'</button>'
+   const [preview,use]=row.querySelectorAll('button')
+   preview.onclick=async()=>{
+    const pause=last===preview;stop();if(pause)return
+    player.src=key+'.mp3';last=preview;preview.textContent='Stop'
+    try{await player.play()}catch{if(last===preview){stop();notice.textContent='Preview unavailable.'}}
+   }
+   use.onclick=async()=>{
+    stop();notice.textContent='Loading '+name+'…';rows.inert=true
+    const valid=()=>modal.open&&rows.isConnected
+    try{
+     const res=await fetch(key+'.mp3')
+     if(!res.ok)throw Error('Music unavailable. Try another track.')
+     const f=new File([await res.blob()],name+'.mp3',{type:'audio/mpeg'})
+     if(!valid())return
+     await setSoundtrack(f,valid)
+     if(!valid())return
+     modal.close();$('inGain').value=22;updateMusic()
+    }catch(e){notice.textContent=e.message}finally{rows.inert=false}
+   }
+   rows.append(row)
+  }
+  $('noSong').onclick=()=>{modal.close();clearBed();$('inGain').value=0;updateMusic()}
+  $('ownSong').onclick=()=>{modal.close();$('inMusic').click()}
+ }
+
  function summary(){
   $('inNote').textContent=span(input).toFixed(1)+'s → '+total().toFixed(1)+'s　·　'+cuts.length+' clips　·　'+ratio.value
+  showMoment()
   $('inVersions').replaceChildren()
   autoVersions.forEach((_,i)=>{
    const b=document.createElement('button');b.textContent='Reel '+(i+1);b.disabled=cuts[0].autoIndex===i
@@ -83,17 +154,17 @@
   $('inTitle').textContent='Your edit is ready.'
   $('inLabel').textContent='✓　AUTO EDIT'
   root.classList.add('done')
-  summary();song();info(bed?'Using your song · '+(bed.bpm?bed.bpm+' BPM':'Local audio'):$('inGain').value>0?'Soundtrack · Lift':'Music off')
+  summary();song();info(bed?'Music · '+(bed.bpm?bed.bpm+' BPM':'Local audio'):$('inGain').value>0?'Soundtrack · Lift':'Music off')
   draw();playNow()
  }
  async function create(){
   if(!input||busy||recording)return
   lock(true);halt()
-  const kind=$('inMode').value,seconds=+$('inLength').value||(span(input)>90?30:15)
+  const kind=$('inMode').value,seconds=+$('inLength').value
   const level=+$('inGain').value/100
   if(bed){mixLevel=level;bed.gain.gain.value=level}
   try{
-   await autoCut(seconds,style,$('inMute').checked,{kind,input,smart:true,mix:level,ready:finish,prepare(group){
+   await autoCut(seconds,style,$('inMute').checked,{kind,input,smart:true,continuous:style==='smart',speech:$('inSpeech').checked||!!$('inTopic').value.trim(),topic:$('inTopic').value.trim(),mix:level,ready:finish,prepare(group){
     for(const c of group)if(kind!=='full'&&$('inFit').checked){c.fitFrame=true;c.fx={...c.fx,zoom:100,endZoom:100}}
     const title=$('inHook').value.trim()
     if(title&&group.length){
@@ -112,13 +183,13 @@
   if(videos.length&&input)return info('Choose New video to start over.')
   lock(true);info('Reading your files…')
   try{
-   if(audio.length){await setSoundtrack(audio[0]);song();$('inGain').value=45;info('Song loaded · '+(bed.bpm?bed.bpm+' BPM':'ready'))}
+   if(audio.length){await setSoundtrack(audio[0]);song();$('inGain').value=22;info('Song loaded · '+(bed.bpm?bed.bpm+' BPM':'ready'))}
    if(videos.length){
     if(!await ingest(videos))return info('Try an MP4 with H.264 video.')
     input=clone(cuts)
    }
   }catch(e){info(e.message);return}finally{lock(false)}
-  if(input)await create()
+  if(input&&videos.length)await create();else updateMusic()
  }
  $('inPick').onclick=()=>input?create():$('inFiles').click()
  $('inSong').onclick=()=>$('inMusic').click()
@@ -127,7 +198,7 @@
   songPanel();$('songAuto').hidden=true
   modal.addEventListener('close',()=>{
    song();$('inGain').value=bed?mixLevel*100:20
-   if(input)create();else info(bed?'Song ready':'Built-in soundtrack · Lift')
+   updateMusic()
   },{once:true})
  }
  root.ondragover=e=>{e.preventDefault();root.classList.add('over')}

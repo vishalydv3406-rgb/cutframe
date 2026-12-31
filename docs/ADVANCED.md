@@ -121,7 +121,11 @@ Build my Reel puts the strongest selection first. Tap a time or scrub through th
 
 ## Upload and auto-edit
 
-The home screen accepts one video or a group of clips. Choose video immediately starts the local edit. Auto selects a 15 second limit, increasing to 30 seconds above 90 seconds of footage. Beat uses the song tempo, Cinema uses longer shots and Story favors six-second segments. Auto uses pause and music cues to select a style. Each new style starts from your originals. Sampled brightness, frame changes and audio peaks help prioritize shots. These are heuristics and cannot guarantee that speech ends at a complete sentence. Review the result before sharing.
+One scene selects one continuous excerpt at original speed, up to 60 seconds from one source. Shorter videos stay intact. The start slider changes the source range. Three Reels selects three disjoint windows, reducing their length if needed. Beat montage and Cinema mix explicitly opt into combining separate shots.
+
+Choose music previews four original local loops from the bundled catalog. Changing a song keeps the current cut. Use Upload song for your own audio. No external music subscription or API key is needed.
+
+Selection uses pauses, frame quality and audio activity where available. For speech, enable Use transcript or enter a spoken keyword in Edit preferences. An optional local Whisper Tiny worker downloads model files on first use. Recognition can be inaccurate. Keywords match transcript words, without translation. Missing transcripts fall back to audiovisual scoring. Review the displayed source range and adjust as needed.
 
 Edit preferences lets you preserve the full picture over a blurred background, mute camera audio, add an opening title, change the duration or silence the music. Download uses a real-time browser recording. Keep the tab visible. MP4 availability depends on the browser. For precise WebM timing use Edit timeline → Export → Frame-by-frame WebM. Browser-only framing and music are unsupported by the FFmpeg renderer.
 

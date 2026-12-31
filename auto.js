@@ -136,7 +136,7 @@ async function autoCut(seconds=15,style='pulse',muted=false,config={}){
   await analyzeSources(input,active,report)
   if(!active())return
   const source=span(input)
-  if(config.smart&&kind!=='full'){
+  if(config.smart&&!config.continuous&&kind!=='full'){
    const trimmed=cutSilence(input,.95)
    if(trimmed.length&&trimmed.length<=300&&span(trimmed)>=Math.min(source,kind==='three'?3:1))input=trimmed
    if(style==='smart'){
@@ -149,6 +149,20 @@ async function autoCut(seconds=15,style='pulse',muted=false,config={}){
   if(kind==='full'){
    const result=await buildEdit(input,[{op:'dedupe'},{op:'tighten',minimum:.75},{op:'normalize'},{op:'hook',seconds:3,rate:1.5}])
    const clips=result.list.map(c=>({...c,autoSummary:true,reelMix:mix,vol:muted?0:c.vol,fx:{...c.fx,contrast:108,saturation:105},followUp:0}))
+   plan={clips,shots:clips}
+  }else if(config.continuous){
+   if(config.speech){
+    try{await readMomentSpeech(input,report,active)}catch{}
+    if(!active())return
+   }
+   const count=kind==='three'?3:1
+   if(source<count)throw Error('Please choose a longer video.')
+   const samples=input.length===1&&source<=seconds*count?[]:await reelSamples(input,'pulse','',false,report,active)
+   if(!active())return
+   const choices=momentChoices(input,seconds,count,samples,config.topic)
+   if(choices.length!==count)throw Error('Choose a longer recording or select One Reel.')
+   if(count===3)versions=choices.map((x,i)=>[{...momentClip(x,mix,muted),autoIndex:i}])
+   const clips=count===3?clone(versions[0]):[momentClip(choices[0],mix,muted)]
    plan={clips,shots:clips}
   }else{
    const samples=await reelSamples(input,style,config.topic||'',!!config.ai,report,active)
