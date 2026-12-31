@@ -118,3 +118,14 @@ dialog:has(#reelRoom){width:min(858px,96vw);background:#16171c;color:#f8f9fc;bor
 #trackRows>div>div{flex:1}
 #trackRows button{padding:10px}
 @media(max-width:480px){#instant #inCatalog,#instant #inSong,#instant #inSound{font-size:13px;padding:11px 4px}}
+#spokenPanel{margin:10px 0;padding:0 12px;border:1px solid #3b3845;border-radius:14px;background:#19191f}
+#spokenStatus{color:#c8c5d2;font-size:13px;overflow-wrap:anywhere}
+#spokenList{max-height:176px;overflow:auto;margin-top:6px}
+#spokenList>div{display:flex;align-items:center;gap:3px;border-top:1px solid #ffffff14;padding:5px 0}
+#instant #spokenPanel button{flex:none;font-size:12px;padding:8px 7px;border-radius:8px}
+#instant #spokenList button:first-child{flex:1;border:none;background:transparent;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+#instant #spokenList button.spokenBest{color:#c2ff80;background:#c2ff800a}
+#instant #spokenPanel .inRow{margin:8px 0}
+#instant #spokenLang{padding:8px 10px;font-size:13px}
+#instant.done #inShow{position:sticky;top:24px}
+@media(max-width:760px){#instant.done #inShow{position:static}#instant #spokenList>div{flex-wrap:wrap}#instant #spokenList button:first-child{flex-basis:100%}}

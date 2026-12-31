@@ -10,15 +10,21 @@
  <small id="inLabel">✦　AUTO EDIT</small>
  <h1 id="inTitle">Drop a video.<br><em>Get a Reel.</em></h1>
  <p id="inNote">Find one moment up to 60 seconds. Get a vertical edit with music, smart framing and captions when speech is detected.</p>
+ <label>Spoken language<select id="spokenLang"><option value="">Auto · original language</option><option value="hindi">Hindi / Hinglish</option><option value="english">English</option></select></label>
  <div id="inDrop"><button id="inPick" class="inPrimary">↑　Choose video</button><span>or drop clips here to start</span></div>
  <input type="file" id="inFiles" hidden multiple accept="video/*,audio/*">
  <input type="file" id="inMusic" hidden accept="${songTypes}">
  <div id="inActions" hidden>
  <div id="inVersions"></div><div id="momentBox"><b id="momentRange"></b><input id="momentStart" type="range" min="0" step=".1" aria-label="Start in source"><div id="momentReason"></div></div>
+ <div id="spokenPanel"><div class="inRow"><b>Spoken highlights</b><button id="spokenAll">All lines</button></div>
+ <div id="spokenStatus" role="status"></div><div id="spokenList"></div>
+ <div class="inRow"><button id="spokenRetry">Retry speech</button><button id="spokenImport">Import SRT / VTT</button></div>
+ <input type="file" hidden id="spokenFile" accept=".srt,.vtt"></div>
  <div class="inRow" id="inStyles"><button data-look="smart">One scene</button><button data-look="pulse">Beat montage</button><button data-look="cinema">Cinema mix</button></div>
  </div>
  <div class="inRow"><button id="inCatalog">♫　Choose music</button><button id="inSong">Upload song</button><button id="inSound" title="Song settings" hidden>Adjust</button></div>
  <details id="inOptions"><summary>Edit preferences</summary>
+ <label>Speech model<select id="spokenModel"><option value="tiny">Fast · Tiny</option><option value="base">Larger · Base</option></select></label>
  <label>Find spoken topic<input id="inTopic" placeholder="Optional keyword" maxlength="90"></label>
  <label>AI speech analysis<input id="inSpeech" type="checkbox" checked></label><label>Show captions<input id="inCaptions" type="checkbox" checked></label>
  <small class="inHint">Speech analysis downloads a model on first use. Up to 20 min and 200 MiB per file.</small>
@@ -73,9 +79,10 @@
   const slider=$('momentStart')
   slider.max=Math.max(0,asset.duration-total());slider.value=first.a;slider.hidden=slider.max<.1||autoVersions.length>0
   $('momentRange').textContent=asset.name+' · '+stamp(first.a)+' – '+stamp(end)
+  if(asset.cues.length&&!asset.aiSpeech){$('momentReason').textContent='Imported subtitles';return}
   const speech=!asset.silent&&($('inSpeech').checked||$('inTopic').value.trim())
   $('momentReason').textContent=first.manual?'Your selected range':first.reason?
-   (asset.aiSpeech?'AI transcript · ':'')+($('inTopic').value.trim()&&!first.matched?'No keyword match · ':'')+first.reason:
+   (asset.aiSpeech?'AI transcript · ':'')+($('inTopic').value.trim()&&!first.matched?'No keyword match · ':'')+(asset.cues.find(q=>q.a>=first.a-.2&&q.a<end)?.text||first.reason):
    (speech?'Transcript unavailable · ':'')+(slider.max<.1?'Full clip · auto framing':autoVersions.length?'Separate source range':asset.analysis?'Scene & audio analysis':'Scene analysis · drag to change start')
   $('inNote').textContent=total().toFixed(1)+'s · Continuous video · 9:16'
  }
@@ -133,7 +140,11 @@
   $('ownSong').onclick=()=>{modal.close();$('inMusic').click()}
  }
 
+ const updateSpoken=spokenPanel(()=>{style='smart';$('inMode').value='one';summary()},playNow,summary)
+ $('spokenRetry').onclick=()=>{$('inSpeech').checked=true;$('inCaptions').checked=true;create(true)}
+ $('spokenLang').onchange=()=>{if(ready)$('spokenRetry').click()}
  function summary(){
+  updateSpoken()
   $('inNote').textContent=span(input).toFixed(1)+'s → '+total().toFixed(1)+'s　·　'+cuts.length+' clips　·　'+ratio.value
   showMoment()
   $('inVersions').replaceChildren()
@@ -157,14 +168,14 @@
   summary();song();info(bed?'Music · '+(bed.bpm?bed.bpm+' BPM':'Local audio'):$('inGain').value>0?'Soundtrack · Lift':'Music off')
   draw();playNow()
  }
- async function create(){
+ async function create(retry=false){
   if(!input||busy||recording)return
   lock(true);halt()
   const kind=$('inMode').value,seconds=+$('inLength').value
   const level=+$('inGain').value/100
   if(bed){mixLevel=level;bed.gain.gain.value=level}
   try{
-   await autoCut(seconds,style,$('inMute').checked,{kind,input,smart:true,continuous:style==='smart',speech:$('inSpeech').checked||!!$('inTopic').value.trim(),topic:$('inTopic').value.trim(),mix:level,ready:finish,prepare(group){
+   await autoCut(seconds,style,$('inMute').checked,{kind,input,retry:retry===true,language:$('spokenLang').value,model:$('spokenModel').value,smart:true,continuous:style==='smart',speech:$('inSpeech').checked||!!$('inTopic').value.trim(),topic:$('inTopic').value.trim(),mix:level,ready:finish,prepare(group){
     for(const c of group)c.hideCaptions=!$('inCaptions').checked
     for(const c of group)if(kind!=='full'&&$('inFit').checked){c.fitFrame=true;c.fx={...c.fx,zoom:100,endZoom:100}}
     const title=$('inHook').value.trim()

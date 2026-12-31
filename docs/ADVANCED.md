@@ -134,3 +134,9 @@ In the studio choose Add your song, choose an unprotected local audio file, audi
 Choose One highlight Reel, 3 separate Reels or Full video. The first two rank sampled frames and available captions and energy. Pulse estimates tempo on up to a minute of the custom audio and uses four beats per shot when the estimate is available. Timing is approximate. Three Reels ranks each third of the current timeline separately. Switch with Reel 1, 2 and 3, and export or save each version separately before leaving. Full video preserves the selected aspect ratio and applies grading, a faster intro, peak balancing, pause removal where detected and duplicate removal where captions exist. Automatic audio scanning is limited to 20 minutes and 200 MiB per video. A missing audio analysis does not prevent visual edits.
 
 Use Import without editing to build a timeline manually. Uploading more videos appends to your current timeline before automatic ranking. Undo the montage to return to that source timeline. For a fresh edit start a new session. Music controls are independent of timeline undo.
+
+### Spoken highlights
+
+Auto keeps the original language. For mixed Hindi and English, try Hindi / Hinglish if automatic language detection misses Hindi. This selects the Whisper language hint. Recognition, language switches and estimated word timing can be inaccurate. A larger Base model is available in preferences. Retry speech retains the previous transcript on failure. Above 20 minutes or 200 MiB per file, import matching SRT or VTT subtitles.
+
+After recognition, the editor ranks phrases using questions, emphasis, topic words and audio energy. Select a line to play it, star a line to emphasize its caption, or choose Start here for a continuous excerpt from that source. An arrow marks lines outside the current cut. Selecting those builds a new excerpt. Check edits before download. Highlight styling applies to browser Reel exports.

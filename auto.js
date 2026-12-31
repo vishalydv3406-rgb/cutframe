@@ -135,6 +135,14 @@ async function autoCut(seconds=15,style='pulse',muted=false,config={}){
   let input=config.input||cuts
   await analyzeSources(input,active,report)
   if(!active())return
+   if(config.speech){
+    const skip=document.createElement('button')
+    skip.textContent='Skip transcription';status.after(skip)
+    let skipped=false
+    skip.onclick=()=>{skipped=true;for(const c of input)if(!pool[c.id].cues.length)pool[c.id].speechIssue='Transcription skipped. Retry when ready.';skip.disabled=true;report('Continuing with visual analysis…')}
+    try{await readMomentSpeech(input,report,()=>active()&&!skipped,config)}catch{report('Speech unavailable · checking scenes')}finally{skip.remove()}
+    if(!active())return
+   }
   const source=span(input)
   if(config.smart&&!config.continuous&&kind!=='full'){
    const trimmed=cutSilence(input,.95)
@@ -151,14 +159,6 @@ async function autoCut(seconds=15,style='pulse',muted=false,config={}){
    const clips=result.list.map(c=>({...c,autoSummary:true,reelMix:mix,vol:muted?0:c.vol,fx:{...c.fx,contrast:108,saturation:105},followUp:0}))
    plan={clips,shots:clips}
   }else if(config.continuous){
-   if(config.speech){
-    const skip=document.createElement('button')
-    skip.textContent='Skip transcription';status.after(skip)
-    let skipped=false
-    skip.onclick=()=>{skipped=true;skip.disabled=true;report('Continuing with visual analysis…')}
-    try{await readMomentSpeech(input,report,()=>active()&&!skipped)}catch{report('Speech unavailable · checking scenes')}finally{skip.remove()}
-    if(!active())return
-   }
    const count=kind==='three'?3:1
    if(source<count)throw Error('Please choose a longer video.')
    const samples=await reelSamples(input,'moment','',false,report,active)

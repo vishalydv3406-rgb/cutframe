@@ -69,43 +69,52 @@ function momentClip(x,mix,muted){
  const peak=pool[x.c.id].analysis?.max
  return {...x.c,a:x.a,b:x.b,rate:1,vol:muted?0:peak?Math.min(1.4,.82/peak):1,reelMix:mix,reelStyle:'story',autoSummary:true,continuous:true,reason:x.label,matched:x.matches,focusPath:x.path,fx:{brightness:x.brightness,contrast:106,saturation:106,zoom:100,endZoom:104}}
 }
-async function readMomentSpeech(input,report,active){
- for(const c of input){
+async function readMomentSpeech(input,report,active,options={}){
+ const {language='',model='tiny',retry=false,topic=''}=options
+ for(const id of new Set(input.map(c=>c.id))){
   if(!active())return
-  const a=pool[c.id]
-  if(a.silent||a.cues.length||a.duration>1200||a.file.size>200*1024**2)continue
-  report('Preparing local transcript…')
-  const data=await new OfflineAudioContext(1,1,16000).decodeAudioData(await a.file.arrayBuffer())
-  const [origin,stop]=speechBounds(a,0,a.duration)
-  const samples=data.getChannelData(0).slice(Math.floor(origin*16000),Math.ceil(stop*16000))
-  if(!active())return
-  const worker=new Worker('speech.js?v=46',{type:'module'})
-  let timer
+  const a=pool[id]
+  if(a.cues.length&&!retry&&(!a.aiSpeech||a.speechKey===language+model)){rankSpoken(a,topic);continue}
+  if(a.silent){a.speechIssue='No audio track found. Import subtitles to add lines.';continue}
+  if(a.duration>1200||a.file.size>200*1024**2){a.speechIssue='Source exceeds 20 min or 200 MiB. Import timed subtitles for this source.';continue}
+  let timer,worker
   try{
-   await new Promise((ok,fail)=>{
-    let updated=Date.now()
+   report('Reading audio…')
+   const data=await new OfflineAudioContext(1,1,16000).decodeAudioData(await a.file.arrayBuffer())
+   const [origin,stop]=speechBounds(a,0,a.duration)
+   const samples=data.getChannelData(0).slice(Math.floor(origin*16000),Math.ceil(stop*16000))
+   let max=0
+   for(let i=0;i<samples.length;i++)max=Math.max(max,Math.abs(samples[i]))
+   if(max<.0001)throw Error('Audio is silent.')
+   if(max<.35){const scale=Math.min(20,.8/max);for(let i=0;i<samples.length;i++)samples[i]*=scale}
+   if(!active())return
+   worker=new Worker('speech.js?v=48',{type:'module'})
+   const result=await new Promise((ok,fail)=>{
+    let updated=Date.now(),last='Loading speech engine'
     timer=setInterval(()=>{
-     if(!active())ok()
-     else if(Date.now()-updated>90000)fail(Error('AI timed out'))
-    },300)
+     if(!active())ok(null)
+     else if(Date.now()-updated>150000)fail(Error('Speech timed out. Retry with Fast mode.'))
+     else report(last+' · '+Math.floor((Date.now()-updated)/1000)+'s')
+    },1000)
     worker.onmessage=({data})=>{
      updated=Date.now()
-     if(data.error)fail(Error('Speech model unavailable'))
-     else if(data.cues){if(active()){
-      a.cues=data.cues.map(q=>({...q,a:q.a+origin,b:Math.min(stop,q.b+origin)}))
-       .filter(q=>q.text&&q.b>q.a&&q.a>=0&&q.b<=a.duration+.1)
-      a.aiSpeech=true
-     }
-     ok()}
-     else report(data.status)
+     if(data.error)fail(Error('Speech model failed. '+data.error.slice(0,130)))
+     else if(data.cues)ok(data)
+     else if(data.status){last=data.status;report(last)}
     }
-    worker.onerror=()=>fail(Error('Speech analysis unavailable'))
-    worker.postMessage({audio:samples,model:'tiny',language:''},[samples.buffer])
+    worker.onerror=()=>fail(Error('Speech worker could not load. Check network access and retry.'))
+    worker.postMessage({audio:samples,model,language},[samples.buffer])
    })
-  }finally{clearInterval(timer);worker.terminate()}
+   if(!result||!active())return
+   const lines=spokenPhrases(result.cues,origin,stop)
+   if(!lines.length)throw Error('No words detected. Choose Hindi / Hinglish or English and retry.')
+   a.cues=lines;a.aiSpeech=true;a.speechKey=language+model;a.speechIssue=result.incomplete?'Partial transcript. Retry for remaining lines.':''
+   rankSpoken(a,topic)
+  }catch(e){
+   a.speechIssue=(e.name==='EncodingError'?'Browser could not decode audio. Try MP4 with AAC or import subtitles.':e.message)+(a.cues.length?' Previous lines kept.':'')
+  }finally{clearInterval(timer);worker?.terminate()}
  }
 }
-
 // Learn recurring visual settings from this video, without sending frames anywhere.
 function sceneFeatures(pixels,previous){
  const color=Array(36).fill(0),attention=Array(12).fill(0)

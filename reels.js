@@ -39,19 +39,24 @@ function reelText(p,c,t,w,h,line,cue){
  const time=cue?c.a+t*c.rate-cue.a:t
  const index=Math.min(words.length-1,Math.floor(Math.max(0,time)*words.length/Math.max(.01,duration)))
  const part=words.slice(index-index%3,index-index%3+3)
+ const key=!!cue?.keyLine
  const accent=c.reelStyle==='pulse'?'#c8ff61':'#ffcf85'
  p.save();p.textAlign='center';p.textBaseline='middle'
  const size=w*.077
- p.font='900 '+size+'px Arial'
+ p.font='800 '+size+'px Arial, "Noto Sans Devanagari", sans-serif'
  const caps=part.map(x=>x.toUpperCase())
  const widths=caps.map(x=>p.measureText(x).width)
  const gap=w*.025,sum=widths.reduce((n,x)=>n+x,0)+(part.length-1)*gap
  const k=Math.min(1,w*.83/Math.max(1,sum))
  p.translate(w*.48,h*.72);p.scale(k,k)
- p.fillStyle='#080914dc';p.beginPath();p.roundRect(-sum/2-gap,-size*.82,sum+2*gap,size*1.64,size*.25);p.fill()
+ p.fillStyle=key?'#ceff79':'#080914e8';p.beginPath();p.roundRect(-sum/2-gap,-size*.86,sum+2*gap,size*1.72,size*.25);p.fill()
+ if(key){
+  const x=-sum/2+widths.slice(0,index%3).reduce((n,v)=>n+v+gap,0)
+  p.fillStyle='#171423';p.beginPath();p.roundRect(x-gap*.38,-size*.72,widths[index%3]+gap*.76,size*1.44,size*.19);p.fill()
+ }
  let x=-sum/2
  caps.forEach((word,i)=>{
-  p.fillStyle=i===index%3?accent:'#fff'
+  p.fillStyle=key?(i===index%3?'#fff':'#10150e'):(i===index%3?accent:'#fff')
   p.fillText(word,x+widths[i]/2,0);x+=widths[i]+gap
  })
  p.restore()
