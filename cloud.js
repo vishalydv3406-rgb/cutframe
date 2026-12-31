@@ -70,7 +70,7 @@ async function uploadCloud(test,log){
  await remoteCall('/submit','POST','{}')
 }
 function cloudPanel(){
- popup('<h3>Cloud render · optional</h3><p>Render · Singapore · free shared queue</p><p>Uploading sends the complete source files used by this edit, including unused sections, source captions and edit settings. Keep this tab open for access. Uploads and queued jobs expire after about 30 minutes. Finished files expire 30 minutes after rendering. Restarts can remove jobs earlier. Delete your job when finished.</p><p class="note">720p · up to 8 minutes · 8 sources · 256 MiB total · 180 cuts · 1,000 captions. Renders stop after 40 minutes. A cold start may take a minute. Use local FFmpeg for private or longer footage.</p><p id="cloudLog" role="status"></p><div id="cloudActions" class="tools"></div>')
+ popup('<h3>Cloud render · optional</h3><p>Render · Singapore · free shared queue</p><p>Uploading sends the complete source files used by this edit, including unused sections, source captions and edit settings. Keep this tab open for access. Uploads and queued jobs expire after about 30 minutes. Finished files expire 30 minutes after rendering. Restarts can remove jobs earlier. Delete your job when finished.</p><p class="note">720p · up to 8 minutes · 8 sources · 256 MiB total · 180 cuts · 1,000 captions. Renders stop after 40 minutes. A cold start may take a minute. Use local FFmpeg for private or longer footage.</p><button onclick="parallelPanel()">Parallel master + 3 Shorts</button><p id="cloudLog" role="status"></p><div id="cloudActions" class="tools"></div>')
  const box=$('cloudActions'),log=t=>$('cloudLog')&&($('cloudLog').textContent=t)
  const active=()=>box.isConnected&&modal.open
  function action(label,fn){

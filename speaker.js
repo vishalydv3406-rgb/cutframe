@@ -25,7 +25,7 @@ function regroup(rows,k){
  }
  return rows.map(v=>v?assign(v)+1:null)
 }
-self.onmessage=async({data:{audio,cues,count}})=>{
+self.onmessage=async({data:{audio,cues,count,benchmark}})=>{
  try{
   postMessage({status:'Loading ECAPA speaker model…'})
   const ort=await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.mjs')
@@ -46,7 +46,7 @@ self.onmessage=async({data:{audio,cues,count}})=>{
    const v=x[session.outputNames[0]].data,n=Math.hypot(...v)
    vectors.push(n&&Number.isFinite(n)?v.map(z=>z/n):null)
   }
-  postMessage({groups:regroup(vectors,count)})
+  postMessage({groups:regroup(vectors,count),auto:benchmark?regroup(vectors,0):undefined})
   await session.release()
  }catch(e){postMessage({error:String(e.message||e).slice(0,220)})}
 }
