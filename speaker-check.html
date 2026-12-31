@@ -4,6 +4,10 @@
 <a href="./">← Studio</a><h1>How well do the voice groups match?</h1>
 <p>Compare two algorithms on <a href="https://github.com/pyannote/pyannote-audio/tree/main/tutorials/assets">pyannote’s sample conversation</a>. This downloads public audio, reference timestamps, ONNX Runtime and a 42 MB model. Your own recordings stay untouched.</p>
 <p>Both methods receive the same labelled turn boundaries. ECAPA also receives the known count of two speakers. The test scores whole turns after matching anonymous groups to reference speakers. It does not test speech detection, transcription or overlapping speech separation.</p>
+<details><summary>Test three additional public conversations</summary>
+<p>Downloads three full calls from <a href="https://huggingface.co/datasets/apptek-com/apptek_callcenter_dialogues">AppTek Call-Center Dialogues</a> (CC BY-SA 4.0), plus the speaker model. Scores the first 24 labelled turns per call. Known uses two speakers. Auto estimates the count. Use Wi-Fi. No project media is sent.</p>
+<label>First dataset row <input type="number" id="callOffset" value="0" min="0" max="999"></label>
+<button id="calls" onclick="conversationCheck()">Compare three calls</button><div id="callReport"></div></details>
 <details><summary>Validate a different conversation locally</summary>
 <p>Choose a short audio file and matching RTTM labels with two speakers. Audio stays on this device. Allow up to 20 minutes, 100 MiB and 500 turns. Clear both files to run the public demo.</p>
 <label>Audio <input id="recordingFile" type="file" accept="audio/*"></label><br>
@@ -54,4 +58,4 @@ test.onclick=async()=>{
   progress.textContent='Complete · '+cues.length+' turns'
  }catch(e){progress.textContent=e.message}finally{test.disabled=false}
 }
-</script></html>
+</script><script src="conversations.js"></script></html>

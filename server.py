@@ -247,7 +247,7 @@ def remove(j:str):
 def home():return FileResponse(ROOT/'index.html')
 @app.get('/{asset}')
 def static(asset:str):
-    if asset not in {'index.html','theme.css','polish.css','studio.js','speech.js','workbench.js','vault.js','archive.js','illustration.js','tools.js','diagnostics.js','art.js','rank.js','queue.js','director.js','precise.js','intelligence.js','match.js','visual-worker.js','voice-worker.js','speaker.js','speaker-check.html','cloud.js','online.js','parallel.js','layers.js','projects.html','embed.js','retrieval.js'}:
+    if asset not in {'index.html','theme.css','polish.css','studio.js','speech.js','workbench.js','vault.js','archive.js','illustration.js','tools.js','diagnostics.js','art.js','rank.js','queue.js','director.js','precise.js','intelligence.js','match.js','visual-worker.js','voice-worker.js','speaker.js','speaker-check.html','conversations.js','cloud.js','online.js','parallel.js','layers.js','projects.html','embed.js','retrieval.js'}:
         raise HTTPException(404)
     return FileResponse(ROOT/asset)
 if __name__=='__main__':
