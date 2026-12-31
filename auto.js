@@ -132,33 +132,46 @@ async function autoCut(seconds=15,style='pulse',muted=false,config={}){
  popup('<h3>✦ Editing your video</h3><p id="autoStatus" role="status">Choosing highlights…</p><progress class="wide"></progress><p>Checking timing, balancing audio and preparing the timeline. Your original files stay on this device.</p><button onclick="modal.close()">Cancel</button>')
  const status=$('autoStatus'),active=()=>modal.open&&status.isConnected,report=t=>status.textContent=t
  try{
-  await analyzeSources(cuts,active,report)
+  let input=config.input||cuts
+  await analyzeSources(input,active,report)
   if(!active())return
-  const source=total()
-  const mix=bed?0:config.mix??.20
+  const source=span(input)
+  if(config.smart&&kind!=='full'){
+   const trimmed=cutSilence(input,.95)
+   if(trimmed.length&&trimmed.length<=300&&span(trimmed)>=Math.min(source,kind==='three'?3:1))input=trimmed
+   if(style==='smart'){
+    const pauses=input.some(c=>pool[c.id].analysis?.quiet?.length)
+    style=bed?'pulse':pauses&&!muted?'story':source<9?'cinema':'pulse'
+   }
+  }
+  const mix=config.mix??(bed?0:.20)
   let plan,versions=[]
   if(kind==='full'){
-   const result=await buildEdit(cuts,[{op:'dedupe'},{op:'tighten',minimum:.75},{op:'normalize'},{op:'hook',seconds:3,rate:1.5}])
+   const result=await buildEdit(input,[{op:'dedupe'},{op:'tighten',minimum:.75},{op:'normalize'},{op:'hook',seconds:3,rate:1.5}])
    const clips=result.list.map(c=>({...c,autoSummary:true,reelMix:mix,vol:muted?0:c.vol,fx:{...c.fx,contrast:108,saturation:105},followUp:0}))
    plan={clips,shots:clips}
   }else{
-   const samples=await reelSamples(cuts,style,config.topic||'',!!config.ai,report,active)
+   const samples=await reelSamples(input,style,config.topic||'',!!config.ai,report,active)
    if(!active())return
    if(kind==='three'){
-    const plans=splitAutoPlans(cuts,samples,seconds,style,mix,muted)
+    const plans=splitAutoPlans(input,samples,seconds,style,mix,muted)
     versions=plans.map((p,i)=>p.clips.map(c=>({...c,autoIndex:i})))
     plan={clips:clone(versions[0]),shots:plans[0].shots}
-   }else plan=quickPlan(cuts,samples,Math.min(seconds,source),style,mix,muted)
+   }else plan=quickPlan(input,samples,Math.min(seconds,source),style,mix,muted)
    if(config.hook)plan.clips[0].text=config.hook
   }
   if(!active())return
+  if(config.prepare){
+   for(const group of [plan.clips,...versions])config.prepare(group)
+  }
   autoVersions=versions
   modal.close();if(original)compareGrade()
-  edit(()=>{cuts=plan.clips;if(kind!=='full')ratio.selectedIndex=1},0);aspect()
+  edit(()=>{cuts=plan.clips;if(kind!=='full')ratio.selectedIndex=1;else if(config.input)ratio.selectedIndex=pool[input[0].id].v.videoHeight>pool[input[0].id].v.videoWidth?1:0},0);aspect()
   const summary=source.toFixed(1)+' s → '+total().toFixed(1)+' s · '+plan.shots.length+' shots · '+(bed?bed.name:'Lift')
   $('autoResult').hidden=false;$('autoSummary').textContent=summary
   msg(summary+' · Undo to restore the full recording.')
-  await toggle()
+  if(config.ready)config.ready()
+  else await toggle()
  }catch(e){if(active())status.textContent=e.message;else msg(e.message)}
 }
 
@@ -167,7 +180,10 @@ function splitAutoPlans(source,samples,seconds,style,mix,mute){
  if(block<1)throw Error('Use at least three seconds of footage for three Reels.')
  return [0,1,2].map(i=>{
   const begin=i*block,end=begin+block
-  const options=samples.filter(x=>x.at>=begin&&x.at<end-.05).map(s=>({...s,len:Math.min(end-s.at,s.len)}))
+  const options=samples.filter(x=>x.at+x.len>begin+.05&&x.at<end-.05).map(s=>{
+   const at=Math.max(begin,s.at),len=Math.min(end,s.at+s.len)-at
+   return {...s,at,len,score:s.score-(len<s.len*.35?2:0)}
+  })
   if(!options.length)options.push({at:begin,len:block,score:0})
   return quickPlan(source,options,Math.min(seconds,block),style,mix,mute)
  })

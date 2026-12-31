@@ -284,8 +284,8 @@ function exportsMenu(){
  if(!mp4&&!webm)return popup('<h3>Video export</h3>This browser cannot record in MP4 or WebM. Try desktop Chrome or use the offline renderer. <button onclick="cloudPanel()">Cloud MP4</button> <button onclick="captionsFile()">Export SRT</button><button onclick="queuePanel()">Local queue</button>')
  popup('<h3>Export video</h3><p><button class="accent" onclick="preciseRender()">Frame-by-frame WebM</button><button onclick="cloudPanel()">Cloud MP4</button></p><p class="note">Browser exports include your song and animated captions. Use browser export for music. Cloud and local FFmpeg use standard captions. Frame export uses the current canvas size and explicit timestamps. Up to 120 s, master only. Speed changes shift pitch. Cloud rendering is optional.</p>Record in real time. Keep this tab visible. For long projects, use Projects → Import / export JSON and render offline with FFmpeg.<p><select aria-label="Resolution" id="resolution"><option value="1">720p</option><option value="1.5">1080p</option></select><select aria-label="File format" id="format">'+(webm?'<option>WebM</option>':'')+''+(mp4?'<option>MP4</option>':'')+'</select></p><p><button onclick="captionsFile()">Export SRT</button><button onclick="queuePanel()">Local queue</button><button class="accent" onclick="record()">'+(delivery(cuts)?'Render master + 3 Shorts':'Render video')+'</button><button onclick="recoveryPanel()">Split between devices</button><button onclick="record(true)">3 vertical Shorts</button></p><small>Shorts rank candidate starts within each third using captions, indexed scenes and cuts. Up to 30 seconds per excerpt.</small>')
 }
-async function record(shorts=false){
- let scale=+$('resolution').value,ext=$('format').value.toLowerCase(),previous=pos
+async function record(shorts=false,quickFormat=null){
+ let scale=quickFormat?1:+$('resolution').value,ext=quickFormat||$('format').value.toLowerCase(),previous=pos
  modal.close();let tokenBefore=run,old=cuts,r=ratio.selectedIndex,t=total(),results=[],expected=[]
  recording=true;$('app').inert=true;$('stop').hidden=false
  try{
@@ -317,11 +317,12 @@ async function record(shorts=false){
  }
  }catch(e){msg('Export failed · '+e.message)}
  finally{halt();recording=false;$('app').inert=false;$('stop').hidden=true;ratio.selectedIndex=r;cuts=old;seek(previous);aspect();render();draw()}
+ if(quickFormat)return results[0]
  if(results.length){popup('<h3>Browser recording</h3><small>Review playback before publishing. Use the local FFmpeg queue for tighter timing.</small><button id="safeRecording">Encrypt videos</button>');$('safeRecording').onclick=()=>mediaSafe(results.map((v,i)=>[shorts?'Short '+(i+1):i?'Short '+i:'Master',ext,()=>v]));results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):i?'Short '+i:'master')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.'+ext);modal.append(el);checkRecording(b,expected[i],el)})}
  return results[0]
 }
 document.onkeydown=e=>{
- if(modal.open||$('app').hidden||$('app').inert||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return
+ if($('instant')&&!$('instant').hidden||modal.open||$('app').hidden||$('app').inert||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return
  if(e.code==='Space'){e.preventDefault();toggle()}
  if(e.ctrlKey||e.metaKey){
   if(e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?redo:undo).click()}

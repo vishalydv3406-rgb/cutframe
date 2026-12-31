@@ -108,8 +108,9 @@ async function reelSamples(list,style,topic,ai,report,active){
   if(a.art){p.save();scene(p,a,t,192,108);p.restore()}
   else{await stillAt(a.bv,t);p.drawImage(a.bv,0,0,192,108)}
   const pixels=p.getImageData(0,0,192,108).data
-  let change=0,detail=0
+  let change=0,detail=0,light=0
   for(let k=4;k<pixels.length;k+=32){
+   light+=pixels[k]*.299+pixels[k+1]*.587+pixels[k+2]*.114
    detail+=Math.abs(pixels[k]-pixels[k-4])
    if(previous)change+=Math.abs(pixels[k]-previous[k])
   }
@@ -118,7 +119,9 @@ async function reelSamples(list,style,topic,ai,report,active){
   const sound=pool[clip.id].analysis
   const quiet=sound?.quiet?.some(([start,end])=>clip.a>=start&&clip.a<end)
   const energy=sound?.peaks?.[Math.floor(clip.a*20)]||0
-  const score=energy*.45+detail/26000+change/360000+Math.min(.4,text.length/140)+(/[?!]|\b(how|why|secret|mistake)\b/i.test(text)?.45:0)+(topic?sampleScore(pixels,topic.toLowerCase(),text):0)-(quiet?1:0)-(len<unit*.7?.5:0)
+  const brightness=light/(pixels.length/32)
+  const penalty=brightness<13||brightness>246?2:previous&&samples.length&&change<1500?.35:0
+  const score=-penalty+energy*.45+detail/26000+change/360000+Math.min(.4,text.length/140)+(/[?!]|\b(how|why|secret|mistake)\b/i.test(text)?.45:0)+(topic?sampleScore(pixels,topic.toLowerCase(),text):0)-(quiet?1:0)-(len<unit*.7?.5:0)
   samples.push({at,len,score,text})
   if(ai)images.push({jpeg:canvas.toDataURL('image/jpeg',.82).split(',')[1],text})
   if(samples.length%5===0)await new Promise(r=>setTimeout(r,0))

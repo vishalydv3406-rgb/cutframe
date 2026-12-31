@@ -23,6 +23,10 @@ function paintFrame(c,t,w,h,g=view.getContext("2d")){
    if(v.readyState>=2){
     let z=(width<height||broll&&f.pip?Math.max:Math.min)(width/v.videoWidth,height/v.videoHeight)
     let dx=v.videoWidth*z,dy=v.videoHeight*z
+    if(c.fitFrame&&!broll&&width<height&&dx>width&&(!original||recording)){
+     g.save();g.globalAlpha*=.35;g.filter='blur(16px)';g.drawImage(v,(width-dx)/2,-25,dx,height+50);g.restore()
+     dy=width*v.videoHeight/v.videoWidth;dx=width
+    }
     g.drawImage(v,(width-dx)/2,(height-dy)/2,dx,dy)
    }
   }
@@ -158,7 +162,7 @@ function palette(){
  $('query').oninput=show;$('query').onkeydown=e=>{if(e.key==='Enter')$('commands').firstChild?.click()};show();$('query').focus()
 }
 document.addEventListener('keydown',e=>{
- if(modal.open||$('app').inert||$('app').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return
+ if($('instant')&&!$('instant').hidden||modal.open||$('app').inert||$('app').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return
  const map=e.ctrlKey||e.metaKey?{k:palette,e:exportsMenu,d:()=>edit(()=>cuts.splice(idx+1,0,clone(cuts[idx])),idx+1),c:()=>clipboardClip=clone(cuts[idx]),v:()=>clipboardClip&&edit(()=>cuts.splice(idx+1,0,clone(clipboardClip)),idx+1)}:{m:addMarker,k:halt,l:()=>!playing&&toggle(),j:()=>seek(pos-1),Delete:removeClip,'+':()=>zoom(.5),'-':()=>zoom(-.5)}
  if(Object.hasOwn(map,e.key)){e.preventDefault();map[e.key]()}
 })
