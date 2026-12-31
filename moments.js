@@ -76,7 +76,8 @@ async function readMomentSpeech(input,report,active){
   if(a.silent||a.cues.length||a.duration>1200||a.file.size>200*1024**2)continue
   report('Preparing local transcript…')
   const data=await new OfflineAudioContext(1,1,16000).decodeAudioData(await a.file.arrayBuffer())
-  const samples=data.getChannelData(0).slice()
+  const [origin,stop]=speechBounds(a,0,a.duration)
+  const samples=data.getChannelData(0).slice(Math.floor(origin*16000),Math.ceil(stop*16000))
   if(!active())return
   const worker=new Worker('speech.js?v=46',{type:'module'})
   let timer
@@ -90,7 +91,12 @@ async function readMomentSpeech(input,report,active){
     worker.onmessage=({data})=>{
      updated=Date.now()
      if(data.error)fail(Error('Speech model unavailable'))
-     else if(data.cues){if(active()){a.cues=data.cues.filter(q=>q.text&&q.b>q.a&&q.a>=0&&q.b<=a.duration+.1);a.aiSpeech=true}ok()}
+     else if(data.cues){if(active()){
+      a.cues=data.cues.map(q=>({...q,a:q.a+origin,b:Math.min(stop,q.b+origin)}))
+       .filter(q=>q.text&&q.b>q.a&&q.a>=0&&q.b<=a.duration+.1)
+      a.aiSpeech=true
+     }
+     ok()}
      else report(data.status)
     }
     worker.onerror=()=>fail(Error('Speech analysis unavailable'))
@@ -170,6 +176,16 @@ function speechQuality(lines,a,b){
  s-=2*(1-unique.size/lines.length)
  return s
 }
+// Cut only low-energy runs touching the outside of this excerpt.
+// Retain a short safety margin for soft word onsets and natural decay.
+function speechBounds(asset,a,b){
+ let left=a,right=b
+ for(const [from,to] of asset.analysis?.quiet||[]){
+  if(from<=a+.16&&to-a>.85)left=Math.max(left,to-.1)
+  if(to>=b-.16&&b-from>.85)right=Math.min(right,from+.18)
+ }
+ return right-left>=Math.min(2,b-a)?[left,right]:[a,b]
+}
 function finishMoment(x,frames){
  const asset=pool[x.c.id],cues=asset.cues||[]
  const lines=cues.filter(q=>q.b>x.a&&q.a<x.b)
@@ -180,6 +196,7 @@ function finishMoment(x,frames){
  const end=lines.filter(q=>q.b<=b&&q.b>=b-gap&&/[.!?।？！]["'”]?$/u.test(q.text.trim())).at(-1)
  if(start&&lines[0].a<a-.18)a=Math.max(a,start.a-.06)
  if(end)b=Math.min(b,end.b+.12)
+ if(asset.aiSpeech&&lines.length)[a,b]=speechBounds(asset,a,b)
  const used=frames.filter(f=>f.x>=a&&f.x<=b)
  let center=.5
  const path=used.map(f=>{
