@@ -15,6 +15,11 @@ for(const [i,p] of plans.entries()){
  assert.equal(span(p.clips),15)
  assert.ok(p.clips.every(c=>c.a>=30*i&&c.b<=30*(i+1)&&!c.vol))
 }
+const story=quickPlan(cuts,samples,15,'story',.2,false)
+assert.ok(story.clips.every((c,i)=>!i||c.a>=story.clips[i-1].b))
+const short=[{...clip(0),b:10}]
+const thirds=splitAutoPlans(short,samples.slice(0,5),15,'pulse',0,true)
+for(const p of thirds)assert.ok(Math.abs(span(p.clips)-10/3)<.001)
 assert.equal(span(cuts),90)
 assert.equal(span(cutSilence(cuts,.75)),88)
 console.log('PASS music tempo, source mute, three independent time ranges and pause removal')

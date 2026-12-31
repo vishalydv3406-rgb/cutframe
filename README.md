@@ -1,13 +1,13 @@
 # CutFrame AI
 
-[Upload and auto-edit](https://vishalydv3406-rgb.github.io/cutframe/) · Choose a song, upload footage and generate a Reel, three variations or a cleaned full-length edit. [Workflow and limits](docs/ADVANCED.md#upload-and-auto-edit)
+[Upload and auto-edit](https://vishalydv3406-rgb.github.io/cutframe/) · Choose a video to immediately create a vertical highlight with music in your browser. Drag in your own song alongside it, or adjust the soundtrack after previewing. Open Edit preferences for three Reels or full video cleanup. [Workflow and limits](docs/ADVANCED.md#upload-and-auto-edit)
 
 [Open Magic Reels](https://vishalydv3406-rgb.github.io/cutframe/#reels) · Build a vertical highlight, preview Lift and apply the edit to your timeline. Browser export preserves music and animated captions.
 [Voice benchmark](https://vishalydv3406-rgb.github.io/cutframe/speaker-check.html) · [Portable backups and split exports](docs/ADVANCED.md#portable-recovery-and-independent-render-tasks) · [Optional Docker AI setup](docs/ADVANCED.md#optional-container-setup-for-both-workstation-models)
 
 [Interactive project slides](https://vishalydv3406-rgb.github.io/cutframe/projects.html) · [Review a six-step plan](https://vishalydv3406-rgb.github.io/cutframe/#agent) · [Implementation, measurements and limitations](docs/BLUEPRINT.md)
 
-[Open Creator Studio](https://vishalydv3406-rgb.github.io/cutframe/)
+[Open Creator Studio](https://vishalydv3406-rgb.github.io/cutframe/#studio)
 
 A local-first rough-cut editor. Start with the animated sample, or import browser-compatible video. The first import replaces the demo. GitHub Pages serves static code. Footage stays in the browser by default. Cloud MP4 explicitly transfers the full referenced files and captions to a shared Render service in Singapore. Local model and SSH routes also require separate actions. See [advanced features, privacy and setup](docs/ADVANCED.md).
 

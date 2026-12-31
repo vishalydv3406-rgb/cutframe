@@ -4,7 +4,7 @@
  const root=document.createElement('div')
  root.id='instant'
  root.innerHTML=`
- <div class="inTop"><b><i>◢</i> CutFrame</b><button id="inStudio">Open studio ↗</button></div>
+ <div class="inTop"><b><i>◢</i> CutFrame</b><button id="inStudio">Open studio</button></div>
  <div class="inGrid">
  <div id="inLeft">
  <small id="inLabel">✦　AUTO EDIT</small>
@@ -27,7 +27,7 @@
  <label>Opening text<input id="inHook" maxlength="75" placeholder="Optional title"></label>
  <button hidden id="inApply">Apply changes</button></details>
  <div id="inFinish" hidden><button id="inExport" class="inPrimary">Download video ↓</button>
- <div class="inRow"><button id="inAgain">New video</button><button id="inAdvanced">Edit timeline ↗</button></div></div>
+ <div class="inRow"><button id="inAgain">New video</button><button id="inAdvanced">Edit timeline</button></div></div>
  <div id="inInfo" role="status">Private by default · Files stay in this tab</div>
  </div>
  <div id="inShow">
@@ -136,6 +136,7 @@
  $('inAgain').onclick=()=>{if(confirm('Start over? Download this edit first if you want to keep it.'))location.reload()}
  $('inOptions').oninput=()=>{
   dirty=true
+  if(ready)$('inExport').textContent='Update preview'
   $('inDuration').hidden=$('inFitLabel').hidden=$('inMode').value==='full'
   if(ready)info('Apply changes to preview your new settings.')
  }
@@ -145,14 +146,20 @@
  $('inExport').onclick=async()=>{
   if(dirty){await create();return}
   halt();lock(true)
+  let cancelled=false
+  const cancel=()=>{cancelled=true}
+  $('stop').addEventListener('click',cancel)
   const ext=mp4()?'mp4':'webm'
+  const compatible='video/mp4;codecs="avc1.42E01F,mp4a.40.2"'
   info('Rendering · Keep this tab visible')
   try{
    if(!window.MediaRecorder?.isTypeSupported('video/'+ext)){exportsMenu();return}
-   const blob=await record(false,ext)
+   let blob
+   if(ext==='mp4'&&MediaRecorder.isTypeSupported(compatible))blob=await record(false,ext,compatible)
+   if(!blob&&!cancelled)blob=await record(false,ext)
    if(!blob){info('Export interrupted. Try the studio export options.');return}
    const name='CutFrame-'+(cuts[0].autoIndex!=null?'Reel-'+(cuts[0].autoIndex+1):'Edit')+'.'+ext
    save(blob,name);info('Download started · '+name)
-  }catch(e){info(e.message)}finally{lock(false);clock()}
+  }catch(e){info(e.message)}finally{$('stop').removeEventListener('click',cancel);lock(false);clock()}
  }
 })()

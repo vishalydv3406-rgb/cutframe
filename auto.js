@@ -115,7 +115,7 @@ async function analyzeSources(list,active,report){
  }
 }
 function quickPlan(list,samples,seconds,style,mix,muted){
- const plan=reelPlan(list,samples,{style,seconds,mix,hook:''})
+ const plan=reelPlan(list,samples,{style,seconds,mix,hook:'',chronological:true})
  for(const c of plan.clips){
   c.autoSummary=true
   const peak=pool[c.id].analysis?.max

@@ -73,6 +73,7 @@ function reelPlan(list,samples,options){
  const first=selected.shift()
  if(!first)throw Error('No usable shots. Import more footage.')
  const shots=[first,...selected.sort((a,b)=>a.at-b.at)]
+ if(style==='story'&&options.chronological)shots.sort((a,b)=>a.at-b.at)
  const clips=[]
  for(const [i,shot] of shots.entries()){
   const chunk=range(list,shot.at,shot.at+shot.len)
