@@ -40,7 +40,7 @@ async function writePackage(index){
  return 'Saved '+(blob.size/1048576).toFixed(1)+' MiB'
 }
 function recoveryPanel(){
- popup('<h3>Portable backups</h3><p>Save this timeline, captions and every original video together. Choose a folder on your device or a folder you already sync with cloud storage. This file contains unencrypted originals, including unused footage. Session music, corner graphics, older versions and render jobs are excluded.</p><button class="accent" id="pack">Save full archive</button><button id="unpack">Open archive</button><input id="backupFile" type="file" hidden accept=".cutframe"><button id="persist">Request persistent browser storage</button><hr><h3>Split between devices</h3><p>Render the master here. Save individual vertical projects to open and export on other devices. Each includes full referenced videos and their captions, even outside the excerpt. Share only with trusted devices.</p><div id="pieces"></div><p role="status" id="backupState"></p>')
+ popup('<h3>Portable backups</h3><p>Save this timeline, captions and every original video together. Choose a folder on your device or a folder you already sync with cloud storage. This file contains unencrypted originals, including unused footage. Session music, corner graphics, older versions and render jobs are excluded.</p><button onclick="lockedPanel()">Encrypted timeline only</button><button class="accent" id="pack">Save full archive</button><button id="unpack">Open archive</button><input id="backupFile" type="file" hidden accept=".cutframe"><button id="persist">Request persistent browser storage</button><hr><h3>Split between devices</h3><p>Render the master here. Save individual vertical projects to open and export on other devices. Each includes full referenced videos and their captions, even outside the excerpt. Share only with trusted devices.</p><div id="pieces"></div><p role="status" id="backupState"></p>')
  const status=$('backupState')
  const run=async fn=>{try{status.textContent=await fn()||'Download requested.'}catch(e){status.textContent=e.name==='AbortError'?'Cancelled.':e.message||'Could not read project.'}}
  discoverShorts(cuts).forEach(({start,end},i)=>{
@@ -65,4 +65,54 @@ function recoveryPanel(){
   restore(result.project)
   return 'Restored.'
  })
+}
+
+// Passwords and derived keys are never persisted by the editor.
+async function timelineKey(password,salt){
+ if(password.length<12)throw Error('Use a passphrase with at least 12 characters.')
+ const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey'])
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+}
+async function lockTimeline(data,password){
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
+ const plain=new TextEncoder().encode(JSON.stringify(data))
+ if(plain.length>16777216)throw Error('Timeline data exceeds 16 MiB.')
+ const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},await timelineKey(password,salt),plain)
+ return new Blob(['CFLOCK01',salt,iv,encrypted],{type:'application/octet-stream'})
+}
+async function unlockTimeline(file,password){
+ if(file.size>16777216+52||file.size<54||await file.slice(0,8).text()!=='CFLOCK01')throw Error('Invalid encrypted timeline.')
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ const key=await timelineKey(password,bytes.slice(8,24))
+ const result=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(24,36)},key,bytes.slice(36))
+ return JSON.parse(new TextDecoder().decode(result))
+}
+function lockedPanel(){
+ popup('<h3>Encrypted timeline</h3><p>Back up edit decisions, filenames and captions to your device or a synced folder. Keep original videos separately. Load the same videos in order before restoring. Lost passphrases cannot be recovered.</p><input id="phrase" type="password" autocomplete="new-password" aria-label="Backup passphrase" placeholder="Passphrase · 12+ characters"><input type="file" id="lockedFile" accept=".cflock" hidden><p><button id="lock">Encrypt and save</button><button id="unlock">Open encrypted timeline</button></p><p id="lockStatus" role="status"></p>')
+ const status=$('lockStatus'),field=$('phrase')
+ modal.addEventListener('close',()=>field.value='',{once:true})
+ $('lock').onclick=async()=>{
+  try{
+   if(!confirm('Keep a copy of your passphrase. Without it this backup cannot be opened. Continue?'))return
+   const data=snapshot(),password=field.value
+   if(password.length<12)throw Error('Use 12 or more characters.')
+   const name='timeline-'+Date.now()+'.cflock'
+   const target=window.showSaveFilePicker?await showSaveFilePicker({suggestedName:name}):null
+   const blob=await lockTimeline(data,password)
+   if(target)await blob.stream().pipeTo(await target.createWritable())
+   else save(blob,name)
+   field.value='';status.textContent=target?'Timeline saved.':'Download requested.'
+  }catch(e){status.textContent=e.message}
+ }
+ $('unlock').onclick=()=>$('lockedFile').click()
+ $('lockedFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value=''
+  if(!file)return
+  try{
+   const data=await unlockTimeline(file,field.value)
+   if(!status.isConnected||!modal.open)return
+   try{validateProject(data,pool,demo)}catch{throw Error('Open the matching sources in order first.')}
+   if(confirm('Replace current edits and session layers with the saved timeline?'))restore(data)
+  }catch(e){status.textContent=e.name==='OperationError'?'Incorrect passphrase or damaged file.':e.message}
+ }
 }

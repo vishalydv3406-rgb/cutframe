@@ -45,3 +45,25 @@ Run node tests/match.cjs and python tests/cloud_test.py --long for the highlight
 Select a source with timed speech captions, then open Audio lab → Group voices. Review the anonymous groups, rename them or assign matching names to merge. Apply labels when ready. Restore previous labels reverses the last application during the same session. The browser worker uses 16 kHz audio and up to four seconds per caption. It skips very short or silent turns and leaves existing speaker prefixes untouched. Run node tests/voice-browser.cjs with FFmpeg's flite support to check eight sentences from two synthetic voices. This does not measure accuracy on natural speech or overlapping speakers.
 
 The browser headline model uses the SmolLM2-135M-Instruct-ONNX repository. If loading or generation fails, the editor labels the suggested excerpt as a caption fallback. The model and fallback both require explicit application before changing your timeline.
+
+## Portable recovery and independent render tasks
+
+Open My projects → Portable backups. Save a full .cutframe archive in a local or synced folder. It contains **unencrypted** original videos including unused sections, captions and the current timeline. Session-only graphics and music, previous undo states, index caches and jobs are excluded. Restore from Open archive. A demo project needs the matching illustrated demo. For a smaller backup use Encrypted timeline only. This encrypts filenames, captions and cut decisions with AES-256-GCM and a key derived from a passphrase using PBKDF2-SHA256 with 600,000 iterations. Keep your passphrase separately and reload originals in order before opening the .cflock file. Test recovery before discarding originals. Browser persistence can reduce eviction risk but does not survive clearing site data.
+
+Export → Split between devices creates three independent, editable 9:16 excerpt projects. Each includes **complete** referenced sources including overlays. Transfer each archive privately to a device you trust. Open the archive there and use Export. The original device can render the master independently. This is manual distribution. It requires no second hosted instance and does not pool compute for one master.
+
+## Browser models and voice evaluation
+
+Vision & motion → Download & plan uses CLIP to rank up to 12 samples, adds recognized command operations, then asks SmolLM2 for a headline when selected captions exist. Target length applies before speed or removal operations. Review every step including replacement of opening text. Draw scene from brief uses seeded canvas graphics. Choose city, forest or mountains and a palette such as sunset or night. Save a PNG or animate a four-second camera move.
+
+In Audio lab choose ECAPA for optional browser voice grouping. The [repeatable check](https://vishalydv3406-rgb.github.io/cutframe/speaker-check.html) downloads the public pyannote sample and labels on demand. With supplied turn boundaries the basic browser algorithm matched 5/10 turns and ECAPA with two known speakers matched 9/10 in one run. The sample is small and includes overlap. This does not measure automatic speaker counting or end-to-end diarization. Review short turns manually.
+
+## Optional container setup for both workstation models
+
+Docker Compose with sufficient CPU memory and several GB of disk and network capacity is required. Review the [vision model](https://ollama.com/library/qwen2.5vl) and [image model license and limits](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) before downloading. From the repository root run
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.ai.yml up --build
+```
+
+Wait for the vision pull to finish and the diffusion server to start. Open http://127.0.0.1:8765 and choose Vision & motion. Only the studio publishes a loopback port. The two model services use internal Compose networking. CPU inference can be slow and requests can time out. Stop with Ctrl+C. Named volumes retain downloaded weights. This optional configuration has routing and mocked response tests. A complete build and model inference on Docker remain unverified.

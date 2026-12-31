@@ -1,0 +1,35 @@
+services:
+  studio:
+    environment:
+      CUTFRAME_MODEL_NETWORK: compose
+      CUTFRAME_VISION: qwen2.5vl:3b
+      CUTFRAME_DIFFUSION: "1"
+  ollama:
+    image: ollama/ollama:latest
+    volumes: ["vision_weights:/root/.ollama"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  pull:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    depends_on:
+      ollama:
+        condition: service_healthy
+    command: ["pull", "qwen2.5vl:3b"]
+  diffusion:
+    build:
+      context: .
+      dockerfile: Dockerfile.diffusion
+    volumes: ["image_weights:/weights"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      HF_HOME: /weights
+      HF_HUB_DISABLE_TELEMETRY: "1"
+volumes:
+  vision_weights:
+  image_weights:

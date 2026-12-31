@@ -8,3 +8,4 @@
 *.cut.json
 __pycache__/
 .venv/
+*.cutframe
