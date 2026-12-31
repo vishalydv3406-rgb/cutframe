@@ -34,7 +34,7 @@ function rankedWindows(windows,scores,seconds){
  return selected.sort((a,b)=>a[0]-b[0])
 }
 async function inferBrowser(mode,query,shots,log){
- const worker=new Worker('visual-worker.js')
+ const worker=new Worker('visual-worker.js?v=17')
  let close,timer
  try{
   return await new Promise((resolve,reject)=>{
@@ -58,9 +58,20 @@ async function browserMatch(text,log,mode){
  if(mode==='llm'){
   const cues=timelineCues().slice(0,40)
   if(!cues.length)throw Error('Add captions or a transcript first.')
-  const {title}=await inferBrowser(mode,prompt,cues,log)
+  let title,source='Generated headline.'
+  try{
+   log.textContent='Starting headline model…'
+   title=(await inferBrowser(mode,prompt,cues,log)).title
+  }catch(e){
+   if(!log.isConnected||!modal.open)return
+   const words=prompt.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]
+   const rank=t=>words.filter(w=>t.toLowerCase().includes(w)).length*10-Math.abs(t.length-44)/44
+   title=cues.map(q=>q.text.trim()).filter(Boolean).sort((a,b)=>rank(b)-rank(a))[0]?.split(/\s+/).slice(0,10).join(' ')
+   if(!title)throw e
+   source='Model unavailable. This suggestion is an excerpt from your captions.'
+  }
   if(!log.isConnected||!modal.open)return
-  $('brief').value=title;log.textContent='Generated headline. Review the text above before using it.'
+  $('brief').value=title;log.textContent=source+' Review the text above before using it.'
   const button=document.createElement('button')
   button.textContent='Apply as opening caption'
   button.onclick=()=>{const value=$('brief').value.trim();if(value){modal.close();edit(()=>cuts[0].text=value,0)}}

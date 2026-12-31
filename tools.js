@@ -92,13 +92,23 @@ function waveform(d,c){
 function audioLab(){
  if(demo){popup('<h3>Audio lab</h3><p>The animated sample is silent. Import a video with sound to build waveforms, find quiet gaps or run Whisper on your device.</p><button class="accent" onclick="modal.close();files.click()">Import video</button>');return}
  let a=pool[cuts[idx].id]
- popup('<h3>Audio lab</h3><b id="audioName"></b><p class="note">Analyze the selected source locally. Browser decoding supports up to 20 minutes and 350 MB per file here. For longer sources use the offline tool and load SRT.</p><button id="scan">Analyze waveform</button><hr><h3>Whisper captions</h3><select id="model"><option value="tiny">Tiny · faster</option><option value="base">Base · larger</option></select><select id="lang"><option value="">Auto language</option><option>english</option><option>hindi</option><option>tamil</option><option>telugu</option><option>french</option><option>spanish</option></select><p class="note">Transcribe downloads the model and runtime from Hugging Face and jsDelivr. Inference runs in this browser. Successful results replace this source’s SRT cues.</p><button class="accent" id="asr">Transcribe</button><p id="job" aria-live="polite"></p>')
+ popup('<h3>Audio lab</h3><b id="audioName"></b><p class="note">Analyze the selected source locally. Browser decoding supports up to 20 minutes and 350 MB per file here. For longer sources use the offline tool and load SRT.</p><button id="scan">Analyze waveform</button><hr><h3>Whisper captions</h3><select id="model"><option value="tiny">Tiny · faster</option><option value="base">Base · larger</option></select><select id="lang"><option value="">Auto language</option><option>english</option><option>hindi</option><option>tamil</option><option>telugu</option><option>french</option><option>spanish</option></select><p class="note">Transcribe downloads the model and runtime from Hugging Face and jsDelivr. Inference runs in this browser. Successful results replace this source’s SRT cues.</p><button class="accent" id="asr">Transcribe</button><hr><h3>Voice groups · experimental</h3><p class="note">Use timed SRT or Whisper lines. Similar sounding lines are grouped on device. Overlap, noise and changes of microphone can confuse the grouping. Review before applying.</p><button id="voiceScan">Group voices</button><button id="voiceUndo">Restore previous labels</button><div id="voiceReview"></div><p id="job" aria-live="polite"></p>')
  $('audioName').textContent=a.name
  let worker,cancelled=false,job=$('job')
+ const canRestore=()=>a.voiceBackup&&a.voiceBackup.applied===a.cues
+ $('voiceUndo').disabled=!canRestore()
+ $('voiceUndo').onclick=()=>{
+  if(!canRestore())return
+  a.cues=a.voiceBackup.previous;delete a.voiceBackup
+  render();draw();autosave();modal.close();msg('Restored the previous transcript.')
+ }
  modal.onclose=()=>{cancelled=true;worker?.terminate();modal.onclose=null}
  async function processAudio(speech){
   if(a.duration>1200||a.file.size>350e6){job.textContent='Source exceeds browser limit. Use the offline tool.';return}
-  $('scan').disabled=$('asr').disabled=true;job.textContent='Decoding audio…'
+  if(speech==='voices'&&!a.cues.length){job.textContent='Load SRT or transcribe this source first.';return}
+  if(speech==='voices'&&a.cues.some(q=>/^[^:：]{1,32}[:：]\s+/.test(q.text))){job.textContent='Existing speaker prefixes are protected. Load an unlabelled transcript to group it.';return}
+  $('voiceReview').replaceChildren()
+  $('voiceScan').disabled=$('voiceUndo').disabled=$('scan').disabled=$('asr').disabled=true;job.textContent='Decoding audio…'
   try{
    const offline=new OfflineAudioContext(1,1,16000)
    let buffer=await offline.decodeAudioData(await a.file.arrayBuffer())
@@ -111,6 +121,33 @@ function audioLab(){
    a.analysis=analyze(mono);render();draw()
    if(a.analysis.max<.001)throw Error('No audible signal detected.')
    if(!speech){job.textContent=a.analysis.quiet.length+' quiet gaps ≥ 0.6 s. Try “Remove silence” or “Normalize audio”.';return}
+   if(speech==='voices'){
+    worker=new Worker('voice-worker.js')
+    const groups=await new Promise((ok,no)=>{
+     worker.onerror=()=>no(Error('Voice analysis unavailable'))
+     worker.onmessage=({data})=>{if(data.error)no(Error(data.error));else if(data.groups)ok(data.groups);else job.textContent=data.status}
+     worker.postMessage({audio:mono,cues:a.cues.map(({a,b})=>({a,b}))},[mono.buffer])
+    })
+    if(cancelled)return
+    const box=$('voiceReview'),names=new Map()
+    for(const id of new Set(groups.filter(Boolean))){
+     const p=document.createElement('p'),input=document.createElement('input'),lines=a.cues.filter((q,i)=>groups[i]===id)
+     input.maxLength=32;input.value='Voice '+id;input.setAttribute('aria-label','Label for voice '+id)
+     names.set(id,input);p.append(input,' · '+lines.length+' lines · '+lines[0].text.slice(0,70));box.append(p)
+    }
+    if(!names.size){job.textContent='No long enough audible lines.';return}
+    job.textContent=groups.filter(n=>!n).length+' ungrouped lines. Rename or merge groups by typing the same name.'
+    const b=document.createElement('button');b.className='accent';b.textContent='Apply labels'
+    b.onclick=()=>{
+     const previous=a.cues
+     const applied=previous.map((q,i)=>{
+      const name=names.get(groups[i])?.value.trim().replace(/[:：]/g,'')
+      return name?{...q,text:name+': '+q.text}:q
+     })
+     a.voiceBackup={previous,applied};a.cues=applied;render();draw();autosave();modal.close();msg('Voice labels applied. Use Audio lab to restore them in this session.')
+    }
+    box.append(b);return
+   }
    job.textContent='Loading speech engine…'
    worker=new Worker('speech.js',{type:'module'})
    let cues=await new Promise((resolve,reject)=>{
@@ -121,9 +158,9 @@ function audioLab(){
    if(cues.length){a.cues=cues;render();draw();autosave()}
    job.textContent=cues.length+' cues generated. Review the transcript before export.'
   }catch(e){job.textContent='Audio processing failed. '+e.message+' Try importing SRT.'}
-  finally{worker?.terminate();if(!cancelled)$('scan').disabled=$('asr').disabled=false}
+  finally{worker?.terminate();if(!cancelled&&job.isConnected){$('voiceScan').disabled=$('scan').disabled=$('asr').disabled=false;$('voiceUndo').disabled=!canRestore()}}
  }
- $('scan').onclick=()=>processAudio(false);$('asr').onclick=()=>processAudio(true)
+ $('voiceScan').onclick=()=>processAudio('voices');$('scan').onclick=()=>processAudio(false);$('asr').onclick=()=>processAudio(true)
 }
 let projectId='',projectName=''
 function snapshot(){

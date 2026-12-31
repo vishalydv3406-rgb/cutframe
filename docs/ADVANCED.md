@@ -39,3 +39,9 @@ Run node test.cjs, node tests/director.cjs, python tests/queue_test.py, python t
 On the public Pages site, Chrome generated an audio/video test source, imported and split it, restored the draft, applied and undid a plan, encoded a frame-by-frame WebM and reopened it for playback. The 1280×720 result measured 2.00 s against 2.00 s expected. A generated motion card imported at 4.00 s. The live Render job accepted a separate synthetic clip, finished, served a download and confirmed deletion. Run node tests/webm.cjs for an independent FFprobe check of the WebM writer with 60 VP8 frames over 2 seconds. These are short tests, not a long-form performance guarantee.
 
 Run node tests/match.cjs and python tests/cloud_test.py --long for the highlight selection and eight-minute gateway tests. A 160×90 solid colour source at 2 fps yielded a 480.000 s MP4 using the local cloud API test client in 63.97 s. This is a synthetic regression check, not a hosted throughput benchmark.
+
+### Voice review in the browser
+
+Select a source with timed speech captions, then open Audio lab → Group voices. Review the anonymous groups, rename them or assign matching names to merge. Apply labels when ready. Restore previous labels reverses the last application during the same session. The browser worker uses 16 kHz audio and up to four seconds per caption. It skips very short or silent turns and leaves existing speaker prefixes untouched. Run node tests/voice-browser.cjs with FFmpeg's flite support to check eight sentences from two synthetic voices. This does not measure accuracy on natural speech or overlapping speakers.
+
+The browser headline model uses the SmolLM2-135M-Instruct-ONNX repository. If loading or generation fails, the editor labels the suggested excerpt as a caption fallback. The model and fallback both require explicit application before changing your timeline.
