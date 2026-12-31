@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CutFrame · Voice check</title>
+<style>body{font:16px/1.6 system-ui;background:#101216;color:#eee;margin:6vw auto;padding:0 20px;max-width:780px}a,strong{color:#c3fa71}button{padding:14px 20px;border-radius:12px;background:#c3fa71;color:#161a13;border:0;font-weight:bold;cursor:pointer}button:disabled{opacity:.6}table{width:100%;text-align:left;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #333}p{color:#bdc2ce}</style>
+<a href="./">← Studio</a><h1>How well do the voice groups match?</h1>
+<p>Compare two algorithms on <a href="https://github.com/pyannote/pyannote-audio/tree/main/tutorials/assets">pyannote’s sample conversation</a>. This downloads public audio, reference timestamps, ONNX Runtime and a 42 MB model. Your own recordings stay untouched.</p>
+<p>Both methods receive the same labelled turn boundaries. ECAPA also receives the known count of two speakers. The test scores whole turns after matching anonymous groups to reference speakers. It does not test speech detection, transcription or overlapping speech separation.</p>
+<button id="test">Run voice check</button><p id="progress" role="status"></p><strong id="score"></strong><table><thead><tr><th>Seconds</th><th>Reference</th><th>Basic</th><th>ECAPA</th></tr></thead><tbody id="results"></tbody></table>
+<script>
+function compare(cues,groups){
+ const labels=[...new Set(cues.map(q=>q.name))],ids=[...new Set(groups.filter(Boolean)),null]
+ let best=0
+ for(const a of ids)for(const b of ids)if(a!==b)best=Math.max(best,groups.filter((v,i)=>v&&v===(cues[i].name===labels[0]?a:b)).length)
+ return best+' / '+groups.length
+}
+function run(file,audio,cues){
+ return new Promise((ok,no)=>{
+  const worker=new Worker(file)
+  worker.onmessage=({data})=>{
+   if(data.status){progress.textContent=data.status;return}
+   worker.terminate()
+   if(data.error)no(Error(data.error));else ok(data.groups)
+  }
+  worker.onerror=()=>{worker.terminate();no(Error('Could not start speaker worker'))}
+  worker.postMessage({audio,cues:cues.map(({a,b})=>({a,b})),count:2})
+ })
+}
+test.onclick=async()=>{
+ test.disabled=true;progress.textContent='Loading benchmark…';score.textContent='';results.replaceChildren()
+ try{
+  const url='https://raw.githubusercontent.com/pyannote/pyannote-audio/main/tutorials/assets/sample.'
+  const [wav,rttm]=await Promise.all(['wav','rttm'].map(ext=>fetch(url+ext)))
+  if(!wav.ok||!rttm.ok)throw Error('Sample unavailable')
+  const audio=(await new OfflineAudioContext(1,1,16000).decodeAudioData(await wav.arrayBuffer())).getChannelData(0)
+  const cues=(await rttm.text()).trim().split(/\r?\n/).filter(x=>x.startsWith('SPEAKER')).map(line=>{
+   const f=line.split(/\s+/);return {a:+f[3],b:+f[3]+Number(f[4]),name:f[7]}
+  })
+  if(new Set(cues.map(q=>q.name)).size!==2)throw Error('Unexpected reference labels')
+  const basic=await run('voice-worker.js',audio,cues)
+  score.textContent='Basic '+compare(cues,basic)
+  const ai=await run('speaker.js',audio,cues)
+  score.textContent+=' · ECAPA with known count '+compare(cues,ai)
+  cues.forEach((q,i)=>{
+   const row=results.insertRow()
+   for(const x of [q.a.toFixed(2)+'–'+q.b.toFixed(2),q.name,basic[i],ai[i]])row.insertCell().textContent=x||'Skipped'
+  })
+  progress.textContent='Complete · '+cues.length+' turns'
+ }catch(e){progress.textContent=e.message}finally{test.disabled=false}
+}
+</script></html>
