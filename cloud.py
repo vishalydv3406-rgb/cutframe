@@ -35,6 +35,7 @@ async def lifespan(app):
                 await asyncio.sleep(30)
                 await asyncio.to_thread(cleanup)
         task=asyncio.create_task(reap())
+        threading.Thread(target=backup_api.probe,daemon=True).start()
         try:yield
         finally:task.cancel()
 

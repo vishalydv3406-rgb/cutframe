@@ -9,7 +9,7 @@
 | Export → Cloud MP4 | Shared Render free service in Singapore | 256 MiB total, 8 files, 180 cuts, 480 s output, 1,000 caption lines. 720p master plus optional three Shorts. |
 | Local queue | Your workstation | 32 GiB job limit. Up to 3,000 cuts. Optional dispatch to SSH workers. |
 
-The cloud panel does not upload on open. **Send synthetic test only** generates a moving square and sends that sample. **Upload edit and render** sends the complete referenced original videos, including unused footage, caption data and cut settings. Avoid sensitive files. Browser-only graphics and music are excluded and block cloud submission. Each job uses a random bearer credential in tab session storage. Reopen Cloud MP4 in that tab after a refresh to check, download or delete. Resume needs the same source files and timeline. Jobs are temporary. The service checks every 30 seconds. Uploads and queued jobs expire after 30 minutes. Renders time out after 40 minutes. Finished files remain for about 30 minutes after completion. Idle suspension can delay cleanup and restarts can lose jobs. Delete manually after download. No account login or durable storage. The free queue is shared, limited to six pending or retained jobs and 20 starts per hour. A shared 512 MiB reservation limit applies to source uploads. Pause transfers between chunks and preview finished files in the export panel. A cold start may require retrying.
+The cloud panel does not upload on open. **Send synthetic test only** generates a moving square and sends that sample. **Upload edit and render** sends the complete referenced original videos, including unused footage, caption data and cut settings. Avoid sensitive files. Browser-only graphics and music are excluded and block cloud submission. Each job uses a random bearer credential in tab session storage. Reopen Cloud MP4 in that tab after a refresh to check, download or delete. Resume needs the same source files and timeline. Jobs are temporary. The service checks every 30 seconds. Uploads and queued jobs expire after 30 minutes. Renders time out after 40 minutes. Finished files remain for about 30 minutes after completion. Idle suspension can delay cleanup and restarts can lose jobs. Delete manually after download. Render jobs have no account login or durable storage. Separate encrypted backups are described below. The free queue is shared, limited to six pending or retained jobs and 20 starts per hour. A shared 512 MiB reservation limit applies to source uploads. Pause transfers between chunks and preview finished files in the export panel. A cold start may require retrying.
 
 ## Browser intelligence
 
@@ -67,3 +67,21 @@ docker compose -f docker-compose.yml -f docker-compose.ai.yml up --build
 ```
 
 Wait for the vision pull to finish and the diffusion server to start. Open http://127.0.0.1:8765 and choose Vision & motion. Only the studio publishes a loopback port. The two model services use internal Compose networking. CPU inference can be slow and requests can time out. Stop with Ctrl+C. Named volumes retain downloaded weights. This optional configuration has routing and mocked response tests. A complete build and model inference on Docker remain unverified.
+
+## Two-worker delivery
+
+Export → Cloud MP4 → Parallel master + 3 Shorts starts independent jobs on cutframe-render-v3406 and cutframe-worker-v3406 in Singapore. The master worker gets the master timeline. The other worker renders a shorter sequence from the three highlight ranges and crops three 720 × 1280 MP4s. Complete referenced originals, captions and settings go to each relevant service. This can double upload traffic and consumes shared free hours. Both services are opt-in. Use the synthetic test to check both queues without sending project data. There is no guarantee of a speedup. FFmpeg rounds cuts to frame boundaries, so inspect excerpt edges.
+
+Keep the same tab open. Both tokens are stored in session storage. Pause affects uploads only. Resume missing uploads requires identical source file metadata and the same timeline. Save the four outputs separately. Cancel and delete both removes both temporary jobs. An expired or failed job may require a fresh export.
+
+## Optional encrypted cloud recovery
+
+Projects → Portable backups → Cloud backup. Enter a unique passphrase of at least 12 characters. Save new backup encrypts one timeline in the browser using the same format as local .cflock files. Store the resulting recovery code and passphrase securely. The code authorizes download and deletion. The passphrase is needed for decryption. Neither is saved to the project or recoverable by the service. Use a separate code for each snapshot. Lost codes can leave unreachable encrypted records.
+
+Only encrypted timeline data is uploaded for backup. Reload original files in their original order before restoring on another device, or start with the matching demo. Save an independent local copy. A 256 KiB size limit, 1,500 snapshot shared cap and 60 write attempts per hour per running instance apply. Snapshots are stored in Neon Postgres in Singapore with no scheduled expiration. They can still be lost if the service or database is removed. The render queues remain temporary.
+
+For self-hosting, run docs/vault.sql against a dedicated Postgres database. Grant the app role SELECT, INSERT and DELETE on cutframe_backups. Set CUTFRAME_VAULT_URL only in the primary Render service secret environment and redeploy Dockerfile.cloud. No database variable is needed on the second service. Change the fixed origin and worker hosts for your deployment. Never commit connection strings.
+
+## Evaluating speech
+
+The voice check now reports both known and estimated speaker counts using the same embeddings. For your own short two-speaker conversation supply matching audio and a standard RTTM file. Each SPEAKER row uses columns 4 and 5 for the start and duration in seconds and column 8 for the reference identity. The scoring function maps at most one anonymous group to each speaker. Extra groups and skipped turns count against the score. The two-speaker reference requirement applies to this evaluation only.

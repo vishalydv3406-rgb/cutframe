@@ -1,5 +1,5 @@
 """Independent encrypted snapshots. Local render jobs never require Postgres."""
-import contextlib, hashlib, os, re, secrets, threading, time
+import contextlib, hashlib, os, re, threading, time
 from fastapi import APIRouter, Body, HTTPException, Request, Response
 
 router = APIRouter()
@@ -16,11 +16,14 @@ def database():
         raise HTTPException(429, "Storage busy. Try again shortly.")
     try:
         import psycopg
-        with psycopg.connect(dsn, connect_timeout=12, options="-c statement_timeout=8000") as conn:
+        with psycopg.connect(dsn, connect_timeout=15, prepare_threshold=None) as conn:
+            conn.execute("SET LOCAL statement_timeout = '8s'")
             yield conn
     except HTTPException:
         raise
-    except Exception:
+    except Exception as exc:
+        reason = next((item for item in ("password authentication failed","channel binding","ssl error","permission denied","does not exist","timed out","unsupported startup parameter","connection refused","could not translate host","network is unreachable","endpoint id") if item in str(exc).lower()),"unknown")
+        print("Vault error",type(exc).__name__,getattr(exc,"sqlstate",None),reason,flush=True)
         raise HTTPException(503, "Storage unavailable. Keep a local copy and retry.") from None
     finally:
         slots.release()
@@ -66,3 +69,12 @@ def delete_backup(request: Request):
         if not conn.execute("DELETE FROM cutframe_backups WHERE handle=%s RETURNING created",(key,)).fetchone():
             raise HTTPException(404, "Unknown backup.")
     return {"deleted": True}
+
+def probe():
+    if dsn:
+        try:
+            with database() as conn:
+                conn.execute("SELECT 1 FROM cutframe_backups LIMIT 1")
+            print("Vault connected", flush=True)
+        except HTTPException:
+            pass
