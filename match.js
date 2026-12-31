@@ -79,7 +79,8 @@ async function browserMatch(text,log,mode){
  }
  const seconds=+$('matchLength').value
  if(!(seconds>=.1&&seconds<total()))throw Error('Choose a duration shorter than your current timeline.')
- const n=Math.min(mode==='clip'?12:96,Math.max(2,Math.ceil(total()/Math.min(5,seconds))))
+ const visual=mode==='clip'||mode==='director'
+ const n=Math.min(visual?12:96,Math.max(2,Math.ceil(total()/Math.min(5,seconds))))
  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=144
  const p=canvas.getContext('2d',{willReadFrequently:true}),shots=[],windows=[],scores=[]
  const captions=timelineCues()
@@ -99,13 +100,23 @@ async function browserMatch(text,log,mode){
   windows.push([a,b])
   if(i%4===3)await new Promise(r=>setTimeout(r,0))
  }
- if(mode==='clip'){
-  const result=await inferBrowser(mode,prompt,shots,log)
+ if(visual){
+  const result=await inferBrowser('clip',prompt,shots,log)
   result.scores.forEach((val,i)=>scores[i]=val+.08*Math.min(1,scores[i]))
  }
  if(!modal.open||!log.isConnected)return
  if(Math.max(...scores)-Math.min(...scores)<.000001)throw Error('No distinct matches. Try a colour, brightness or transcript phrase.')
  const ranges=rankedWindows(windows,scores,seconds)
+ const ops=[{op:'story',ranges,reason:(visual?'CLIP plus caption and colour signals':'Offline colour, detail and caption match')+' · '+n+' windows for “'+text.slice(0,90)+'”.'}]
+ if(mode==='director'){
+  ops.push(...parseEdit(text).filter(x=>x.op!=='select'))
+  const selected=captions.filter(q=>ranges.some(([a,b])=>q.a<b&&q.b>a)).slice(0,40)
+  if(selected.length){
+   try{ops.push({op:'headline',title:(await inferBrowser('llm',prompt,selected,log)).title})}
+   catch{ops.push({op:'headline',title:''})}
+  }else ops.push({op:'headline',title:''})
+ }
+ if(!modal.open||!log.isConnected)return
  modal.close()
- await direct(text,[{op:'story',ranges,reason:(mode==='clip'?'CLIP plus caption and colour signals':'Offline colour, detail and caption match')+' · '+n+' windows for “'+text.slice(0,90)+'”.'}])
+ await direct(text,ops)
 }

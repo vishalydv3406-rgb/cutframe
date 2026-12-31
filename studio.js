@@ -157,7 +157,7 @@ function inspect(){
  modal.close();edit(()=>cuts[idx]=n)
  }
 }
-async function ingest(list,replace=false){
+async function ingest(list,replace=false,expected=null){
  if(importing||recording)return
  importing=true;halt();let added=[];$('app').inert=true
  try{
@@ -173,6 +173,10 @@ async function ingest(list,replace=false){
  }catch{URL.revokeObjectURL(v.src);alert('Cannot read '+file.name+'. Try H.264 MP4.')}
  }
  if(!added.length||replace&&added.length!==list.length){added.forEach(release);return false}
+ if(expected){
+  try{validateProject(expected,added,false)}
+  catch{added.forEach(release);throw Error('Video metadata does not match this archive.')}
+ }
  if(demo||replace){clearLayers();pool.forEach(release);remember=false;versions=[];lastSaved="";projectId=projectName="";$("session").textContent="Local session";cuts=[];pool=[];past=[];future=[];demo=false;mode.textContent='Local footage';$('title').textContent='My edit';hint.textContent='Hover to append or overlay footage. Save your timeline from Project before closing.'}
  pool.push(...added);binView()
  let append=()=>added.forEach(a=>cuts.push(clip(a.id)))
@@ -248,8 +252,11 @@ for(let label of ['Faster hook','15-second cut','Add B-roll','Remove pauses','No
 function save(blob,name){
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
-function restore(p,key=''){
+function validateProject(p,pool,demo){
  if(p.demo!==demo||p.media.length!==pool.length||p.media.some((a,i)=>!Number.isFinite(a.duration)||a.name!==pool[i].name||Math.abs(a.duration-pool[i].duration)>.1||!Array.isArray(a.cues)||a.cues.some(q=>typeof q.text!=='string'||!Number.isFinite(q.a)||!Number.isFinite(q.b)||q.b<=q.a||q.a<0))||!Array.isArray(p.cuts)||!p.cuts.length||![0,1,2].includes(p.ratio)||p.cuts.some(c=>!Number.isInteger(c.id)||!pool[c.id]||![c.a,c.b,c.rate,c.vol,c.offset].every(Number.isFinite)||c.a<0||c.b<=c.a||c.b>pool[c.id].duration+.001||c.rate<.25||c.rate>4||c.vol<0||c.vol>2||c.offset<0||typeof c.text!=='string'||c.overlay!==null&&(!Number.isInteger(c.overlay)||!pool[c.overlay])))throw Error()
+}
+function restore(p,key=''){
+ validateProject(p,pool,demo)
  modal.close();halt();clearLayers();versions=[];lastSaved="";remember=false;projectId=key;projectName=typeof p.name==='string'&&p.name?p.name:'My edit'
  $('title').textContent=projectName;$('session').textContent=key?'✓ Saved locally':'Local session'
  p.media.forEach((a,i)=>pool[i].cues=a.cues);ratio.selectedIndex=p.ratio
@@ -267,7 +274,7 @@ function exportsMenu(){
  const mp4=window.MediaRecorder?.isTypeSupported('video/mp4')
  const webm=window.MediaRecorder?.isTypeSupported('video/webm')
  if(!mp4&&!webm)return popup('<h3>Video export</h3>This browser cannot record in MP4 or WebM. Try desktop Chrome or use the offline renderer. <button onclick="cloudPanel()">Cloud MP4</button> <button onclick="captionsFile()">Export SRT</button><button onclick="queuePanel()">Local queue</button>')
- popup('<h3>Export video</h3><p><button class="accent" onclick="preciseRender()">Frame-by-frame WebM</button><button onclick="cloudPanel()">Cloud MP4</button></p><p class="note">Frame export uses the current canvas size and explicit timestamps. Up to 120 s, master only. Speed changes shift pitch. Cloud rendering is optional.</p>Record in real time. Keep this tab visible. For long projects, use Projects → Import / export JSON and render offline with FFmpeg.<p><select aria-label="Resolution" id="resolution"><option value="1">720p</option><option value="1.5">1080p</option></select><select aria-label="File format" id="format">'+(webm?'<option>WebM</option>':'')+''+(mp4?'<option>MP4</option>':'')+'</select></p><p><button onclick="captionsFile()">Export SRT</button><button onclick="queuePanel()">Local queue</button><button class="accent" onclick="record()">'+(delivery(cuts)?'Render master + 3 Shorts':'Render video')+'</button><button onclick="record(true)">3 vertical Shorts</button></p><small>Shorts rank candidate starts within each third using captions, indexed scenes and cuts. Up to 30 seconds per excerpt.</small>')
+ popup('<h3>Export video</h3><p><button class="accent" onclick="preciseRender()">Frame-by-frame WebM</button><button onclick="cloudPanel()">Cloud MP4</button></p><p class="note">Frame export uses the current canvas size and explicit timestamps. Up to 120 s, master only. Speed changes shift pitch. Cloud rendering is optional.</p>Record in real time. Keep this tab visible. For long projects, use Projects → Import / export JSON and render offline with FFmpeg.<p><select aria-label="Resolution" id="resolution"><option value="1">720p</option><option value="1.5">1080p</option></select><select aria-label="File format" id="format">'+(webm?'<option>WebM</option>':'')+''+(mp4?'<option>MP4</option>':'')+'</select></p><p><button onclick="captionsFile()">Export SRT</button><button onclick="queuePanel()">Local queue</button><button class="accent" onclick="record()">'+(delivery(cuts)?'Render master + 3 Shorts':'Render video')+'</button><button onclick="recoveryPanel()">Split between devices</button><button onclick="record(true)">3 vertical Shorts</button></p><small>Shorts rank candidate starts within each third using captions, indexed scenes and cuts. Up to 30 seconds per excerpt.</small>')
 }
 async function record(shorts=false){
  let scale=+$('resolution').value,ext=$('format').value.toLowerCase(),previous=pos

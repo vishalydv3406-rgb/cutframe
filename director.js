@@ -98,6 +98,13 @@ async function buildEdit(input,ops){
   if(!list.length)throw Error('No usable footage remains. The original timeline is untouched.')
   let before=span(list),note='',skip=''
   switch(s.op){
+   case 'headline':{
+    if(!s.title){skip='Title unavailable. Check captions or model access.';break}
+    const end=Math.min(3,before)
+    list=[...range(list,0,end).map(c=>({...c,text:s.title.slice(0,110)})),...(before>end?range(list,end,before):[])]
+    note='Replace opening clip text for '+end.toFixed(1)+' s with “'+s.title+'”.'
+    break
+   }
    case 'story':{
     if(!s.ranges.length||s.ranges.some(([a,b])=>!(Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b>a&&b<=before+.001)))throw Error('Invalid model ranges')
     list=s.ranges.flatMap(([a,b])=>range(input,a,b))

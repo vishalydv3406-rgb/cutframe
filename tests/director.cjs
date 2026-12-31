@@ -6,10 +6,25 @@ class Worker{
 }
 const src=read('studio.js')
 const context=vm.createContext({Worker,assert,console,window:{},view:{getContext(){}},document:{createElement(){return {getContext(){}}}},structuredClone,setTimeout,setInterval,clearInterval})
-vm.runInContext([src.slice(0,src.indexOf('function thumb')),src.slice(src.indexOf('function slice('),src.indexOf('function split(')),src.slice(src.indexOf('function range('),src.indexOf('ask.onsubmit')),read('tools.js'),read('director.js')].join('\n'),context)
+vm.runInContext([src.slice(0,src.indexOf('function thumb')),src.slice(src.indexOf('function slice('),src.indexOf('function split(')),src.slice(src.indexOf('function range('),src.indexOf('ask.onsubmit')),read('tools.js'),read('director.js'),read('archive.js')].join('\n'),context)
 vm.runInContext(`(async()=>{
  pool=[{id:0,name:'Interview',duration:10800,cues:[{a:0,b:2,text:'How?'},{a:3,b:5,text:'How?'}],analysis:{quiet:[[9,10]],max:.5},indexed:{scenes:Array.from({length:720},(_,i)=>({t:i*15,contrast:i%25,change:50}))}},{id:1,name:'Beach',duration:7,cues:[]},{id:2,name:'Architecture.mp4',duration:6,cues:[]}]
  cuts=[clip(0)]
+ const title=await buildEdit(cuts,[{op:'headline',title:'Hello'}])
+ assert.equal(title.list[0].text,'Hello')
+ assert.equal(title.list[0].b,3)
+ assert.equal(title.list[1].text,'')
+ assert.equal(span(title.list),10800)
+ const batchProject={cuts:[{...clip(2),overlay:1,followUp:3}],media:pool}
+ for(let i=0;i<3;i++){
+  const task=splitTask(batchProject,i)
+  assert.equal(task.ids.join(','),'2,1')
+  assert.equal(task.project.cuts[0].overlay,1)
+  assert.equal(task.project.cuts[0].id,0)
+  assert.equal(task.project.ratio,1)
+  assert.equal(delivery(task.project.cuts),false)
+  assert.equal(span(task.project.cuts),1.5)
+ }
  const result=await buildEdit(cuts,parseEdit('Make this into an 8-minute YouTube video'))
  assert.equal(span(result.list),480)
  const ops=parseEdit('Tighten the first 15 seconds, remove repeated takes, add architecture B-roll, normalize dialogue, tighten pauses and create 3 Shorts after final render')
