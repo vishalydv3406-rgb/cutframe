@@ -18,3 +18,16 @@ for(const list of [[src(180)],[src(97)],[src(180),src(5,1)],[src(62),src(63,1)]]
 }
 assert.equal(api.momentChoices([src(27)],60,1)[0].b,27)
 console.log('PASS continuous window, transcript keyword, short sources and three disjoint ranges')
+pool.push({cues:[{a:0,b:9,text:'How did we lose the match?'},{a:9,b:28,text:'We forgot to defend.'},{a:28,b:56,text:'That is what made the difference.'},{a:56.1,b:78,text:'Now for the next game.'}]})
+const part={id:2,a:0,b:60}
+const finished=api.finishMoment({a:0,b:60,c:part},[{x:1,center:.2,light:91},{x:55,center:.7,light:120}])
+assert.ok(finished.b>=56&&finished.b<56.15)
+const result=api.momentClip(finished,.2,false)
+assert.ok(api.focusAt(result,1)<.5&&api.focusAt(result,55)>.5)
+assert.ok(api.reelEnvelope(result,4,4,56)<.5)
+assert.equal(api.reelEnvelope(result,55.99,56,56),0)
+const frames=[0,0,1,1].map(n=>({color:[n,n,n]}))
+api.sceneGroups(frames)
+assert.equal(frames[0].scene,frames[1].scene)
+assert.notEqual(frames[0].scene,frames[3].scene)
+console.log('PASS sentence ending, focus shifts, music ducking, outro fade and scene clustering')

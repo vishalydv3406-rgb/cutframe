@@ -1,7 +1,8 @@
 // Score complete intervals. Never combine distant parts, shorten pauses or change playback speed.
 function momentChoices(list,seconds,count,samples=[],topic=''){
  const words=s=>s.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[]
- const terms=new Set(words(topic)),all=[]
+ sceneGroups(samples)
+ const sources=new Map(),terms=new Set(words(topic)),all=[]
  const capacities=list.flatMap(c=>Array.from({length:count},(_,i)=>(c.b-c.a)/(i+1))).sort((a,b)=>b-a)
  const limit=Math.min(seconds,capacities[count-1])
  let base=0
@@ -15,6 +16,7 @@ function momentChoices(list,seconds,count,samples=[],topic=''){
   for(const q of cues){add(q.a);add(q.b-len)}
   for(let i=1;i<count;i++){add(c.a+i*len);add(last-i*len)}
   const local=samples.filter(s=>s.at>=base&&s.at<base+d).map(s=>({...s,x:s.at-base+c.a}))
+  sources.set(c,local)
   const pause=x=>edges.some(([a,b])=>x>=a&&x<=b)
   const near=(a,b)=>Math.abs(a-b)<.18
   for(const a of candidates){
@@ -28,7 +30,7 @@ function momentChoices(list,seconds,count,samples=[],topic=''){
    const quietTime=quiet.reduce((sum,[x,y])=>sum+Math.max(0,Math.min(y,b)-Math.max(x,a)),0)
    const startOK=near(c.a,a)||pause(a)||first&&near(first.a,a)
    const endOK=near(c.b,b)||pause(b)||end&&near(end.b,b)
-   let score=energy-dark/Math.max(1,frames.length)*2-quietTime/len*5+(startOK?.65:0)+(endOK?.65:0)
+   let score=sceneQuality(frames)+speechQuality(lines,a,b)+energy-dark/Math.max(1,frames.length)*2-quietTime/len*5+(startOK?.65:0)+(endOK?.65:0)
    const text=lines.map(q=>q.text).join(' ')
    const vocab=new Set(words(text))
    let matches=0
@@ -36,7 +38,7 @@ function momentChoices(list,seconds,count,samples=[],topic=''){
    if(first){
     score+=Math.min(1,vocab.size/Math.max(5,len))+(matches?5*matches/terms.size:0)
     if(first.a<a-.18)score-=1.6
-    if(end.b>b+.18)score-=1.4
+    if(end.b>b+.18)score-=lines.some(q=>q.b<=b&&q.b>=b-Math.min(6,len*.1)&&/[.!?।]$/.test(q.text.trim()))?.15:1.4
     if(/[.!?।]$/.test(end.text.trim())&&end.b<=b+.18)score+=.7
     if(/\?|\b(why|how|mistake|kya|kaise|kyun)\b|क्यों|कैसे/i.test(text.slice(0,150)))score+=.5
    }
@@ -58,31 +60,37 @@ function momentChoices(list,seconds,count,samples=[],topic=''){
    return n+Math.floor((c.b-at+.001)/limit)
   },0)
   if(room+taken.length<count)continue
-  best.push(x)
+  best.push(finishMoment(x,sources.get(x.c)))
   if(best.length===count)break
  }
  return best
 }
 function momentClip(x,mix,muted){
  const peak=pool[x.c.id].analysis?.max
- return {...x.c,a:x.a,b:x.b,rate:1,vol:muted?0:peak?Math.min(1.4,.82/peak):1,reelMix:mix,reelStyle:'story',autoSummary:true,continuous:true,reason:x.label,matched:x.matches,fx:{contrast:105,saturation:104}}
+ return {...x.c,a:x.a,b:x.b,rate:1,vol:muted?0:peak?Math.min(1.4,.82/peak):1,reelMix:mix,reelStyle:'story',autoSummary:true,continuous:true,reason:x.label,matched:x.matches,focusPath:x.path,fx:{brightness:x.brightness,contrast:106,saturation:106,zoom:100,endZoom:104}}
 }
 async function readMomentSpeech(input,report,active){
  for(const c of input){
+  if(!active())return
   const a=pool[c.id]
   if(a.silent||a.cues.length||a.duration>1200||a.file.size>200*1024**2)continue
   report('Preparing local transcript…')
   const data=await new OfflineAudioContext(1,1,16000).decodeAudioData(await a.file.arrayBuffer())
   const samples=data.getChannelData(0).slice()
   if(!active())return
-  const worker=new Worker('speech.js',{type:'module'})
+  const worker=new Worker('speech.js?v=46',{type:'module'})
   let timer
   try{
    await new Promise((ok,fail)=>{
-    timer=setInterval(()=>{if(!active())ok()},300)
+    let updated=Date.now()
+    timer=setInterval(()=>{
+     if(!active())ok()
+     else if(Date.now()-updated>90000)fail(Error('AI timed out'))
+    },300)
     worker.onmessage=({data})=>{
+     updated=Date.now()
      if(data.error)fail(Error('Speech model unavailable'))
-     else if(data.cues){a.cues=data.cues;ok()}
+     else if(data.cues){if(active()){a.cues=data.cues.filter(q=>q.text&&q.b>q.a&&q.a>=0&&q.b<=a.duration+.1);a.aiSpeech=true}ok()}
      else report(data.status)
     }
     worker.onerror=()=>fail(Error('Speech analysis unavailable'))
@@ -90,4 +98,113 @@ async function readMomentSpeech(input,report,active){
    })
   }finally{clearInterval(timer);worker.terminate()}
  }
+}
+
+// Learn recurring visual settings from this video, without sending frames anywhere.
+function sceneFeatures(pixels,previous){
+ const color=Array(36).fill(0),attention=Array(12).fill(0)
+ let light=0
+ for(let y=4;y<104;y+=2)for(let x=4;x<188;x+=2){
+  const j=(y*192+x)*4,k=(Math.floor(y/36)*4+Math.floor(x/48))*3
+  for(let n=0;n<3;n++)color[k+n]+=pixels[j+n]/(255*432)
+  const l=.299*pixels[j]+.587*pixels[j+1]+.114*pixels[j+2]
+  light+=l
+  const motion=previous?Math.abs(pixels[j]-previous[j]):0
+  attention[Math.floor(x/16)]+=Math.min(65,motion)+.4*Math.min(60,Math.abs(pixels[j]-pixels[j-8]))
+ }
+ let best=0,center=.5
+ for(let i=1;i<11;i++){
+  const score=(attention[i-1]+attention[i]+attention[i+1])*(1-.045*Math.abs(i-5.5))
+  if(score>best){best=score;center=(i+.5)/12}
+ }
+ return {color,center:best>900?center:.5,light:light/4600}
+}
+function sceneGroups(samples){
+ if(!samples.length||!samples[0].color)return
+ const dist=(a,b)=>a.reduce((sum,v,j)=>sum+(v-b[j])**2,0)
+ const centers=[samples[0].color]
+ while(centers.length<Math.min(6,Math.ceil(Math.sqrt(samples.length)))){
+  let max=.35,seed
+  for(const s of samples){
+   const d=Math.min(...centers.map(x=>dist(x,s.color)))
+   if(d>max){seed=s.color;max=d}
+  }
+  if(!seed)break
+  centers.push(seed)
+ }
+ for(let round=0;round<6;round++){
+  const groups=centers.map(()=>[])
+  for(const s of samples){
+   const d=centers.map(x=>dist(x,s.color))
+   s.scene=d.indexOf(Math.min(...d));groups[s.scene].push(s)
+  }
+  groups.forEach((g,i)=>{if(g.length)centers[i]=centers[i].map((_,j)=>g.reduce((n,s)=>n+s.color[j],0)/g.length)})
+ }
+}
+function sceneQuality(frames){
+ if(frames.length<2||frames[0].scene==null)return 0
+ const groups=new Map()
+ let jumps=0
+ frames.forEach((f,i)=>{
+  groups.set(f.scene,(groups.get(f.scene)||0)+1)
+  if(i&&f.scene!==frames[i-1].scene)jumps++
+ })
+ return Math.max(...groups.values())/frames.length*.75-jumps/frames.length*.8
+}
+function speechQuality(lines,a,b){
+ if(!lines.length)return 0
+ const first=lines[0],last=lines.at(-1)
+ const opening=first.text.trim(),closing=last.text.trim()
+ let s=0
+ if(/^(?:and|but|so then|also|aur|lekin)\b|^(?:और|लेकिन)\s/i.test(opening))s-=.65
+ if(/[?？]|\b(why|how|secret|mistake|kaise|kyun|kya)\b|कैसे|क्यों/i.test(opening)&&first.a>=a-.18)s+=.85
+ if(/[?？]$/.test(closing))s-=.9
+ if(/(?:thank you for watching|like and subscribe|subscribe to|welcome back)/i.test(opening))s-=1
+ if(last.b<b-3)s-=.5
+ const complete=lines.filter(q=>q.a>=a-.18&&q.b<=b+.18)
+ const question=complete.findIndex(q=>/[?？]/.test(q.text))
+ if(question>=0&&question<complete.length-1&&complete.slice(question+1).some(q=>/[.!।]$/.test(q.text.trim())))s+=.85
+ const spoken=complete.reduce((sum,q)=>sum+q.b-q.a,0)
+ s+=Math.min(1,spoken/(b-a))
+ const unique=new Set(lines.map(q=>q.text.trim().toLowerCase()))
+ s-=2*(1-unique.size/lines.length)
+ return s
+}
+function finishMoment(x,frames){
+ const asset=pool[x.c.id],cues=asset.cues||[]
+ const lines=cues.filter(q=>q.b>x.a&&q.a<x.b)
+ let a=x.a,b=x.b
+ // Trim only inside the chosen range. Leave breathing room on either side.
+ const gap=Math.min(6,(b-a)*.10)
+ const start=lines.find(q=>q.a>=a-.12&&q.a<=a+gap)
+ const end=lines.filter(q=>q.b<=b&&q.b>=b-gap&&/[.!?।？！]["'”]?$/u.test(q.text.trim())).at(-1)
+ if(start&&lines[0].a<a-.18)a=Math.max(a,start.a-.06)
+ if(end)b=Math.min(b,end.b+.12)
+ const used=frames.filter(f=>f.x>=a&&f.x<=b)
+ let center=.5
+ const path=used.map(f=>{
+  center=.55*center+.45*(f.center??.5)
+  return [f.x,center]
+ })
+ const light=used.reduce((s,f)=>s+(f.light??125),0)/(used.length||1)
+ const cue=lines.find(q=>q.a>=a-.18&&q.a<b)
+ return {...x,a,b,label:cue?.text.slice(0,100)||x.label,path,brightness:used.length?Math.round(Math.max(96,Math.min(113,100+(115-light)*.14))):100}
+}
+function focusAt(c,t){
+ const path=c.focusPath
+ if(c.manual||!Array.isArray(path)||!path.length)return .5
+ const i=path.findIndex(p=>p[0]>=t)
+ if(i<0)return path.at(-1)[1]
+ if(!i)return path[0][1]
+ const [a,x]=path[i-1],[b,y]=path[i],u=(t-a)/Math.max(.001,b-a)
+ return x+(y-x)*u*u*(3-2*u)
+}
+// Share one music envelope between playback, MediaRecorder and offline WebM.
+function reelEnvelope(c,offset,t,duration){
+ if(!c?.continuous)return 1
+ const at=c.a+offset*c.rate,source=pool[c.id]
+ const talking=c.vol&&source.cues.some(q=>q.a-.15<=at&&q.b+.22>=at)
+ const loud=c.vol&&source.analysis?.peaks?.[Math.floor(at*20)]>.07
+ const level=talking?.36:loud?.6:1
+ return level*Math.max(0,Math.min(1,t/.28,(duration-t)/.85))
 }

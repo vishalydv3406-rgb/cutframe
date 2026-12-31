@@ -27,7 +27,12 @@ function paintFrame(c,t,w,h,g=view.getContext("2d")){
      g.save();g.globalAlpha*=.35;g.filter='blur(16px)';g.drawImage(v,(width-dx)/2,-25,dx,height+50);g.restore()
      dy=width*v.videoHeight/v.videoWidth;dx=width
     }
-    g.drawImage(v,(width-dx)/2,(height-dy)/2,dx,dy)
+    let left=(width-dx)/2
+    if(c.continuous&&!broll&&!c.fitFrame&&dx>width&&(!original||recording)){
+     const focus=focusAt(c,c.a+t*c.rate)
+     if(Number.isFinite(focus))left=Math.min(0,Math.max(width-dx,width/2-focus*dx))
+    }
+    g.drawImage(v,left,(height-dy)/2,dx,dy)
    }
   }
   g.restore()

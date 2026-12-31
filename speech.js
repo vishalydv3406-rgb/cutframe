@@ -1,4 +1,4 @@
-// Only loaded after an explicit click. The worker receives mono PCM, never the video file.
+// The automatic editor allows skipping transcription. The worker receives mono PCM, never the video file.
 self.onmessage=async({data:{audio,language,model}})=>{
  try{
   const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')

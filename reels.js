@@ -92,7 +92,7 @@ function reelPlan(list,samples,options){
  return {clips:result,shots}
 }
 async function reelSamples(list,style,topic,ai,report,active){
- const unit=style==='pulse'?(bed?.bpm?240/bed.bpm:2):style==='story'?6:4
+ const unit=style==='moment'?1.5:style==='pulse'?(bed?.bpm?240/bed.bpm:2):style==='story'?6:4
  const d=span(list),step=Math.max(unit,Math.ceil(d/(ai?36:90)/unit)*unit)
  const samples=[],images=[],canvas=document.createElement('canvas')
  canvas.width=192;canvas.height=108
@@ -115,6 +115,7 @@ async function reelSamples(list,style,topic,ai,report,active){
    detail+=Math.abs(pixels[k]-pixels[k-4])
    if(previous)change+=Math.abs(pixels[k]-previous[k])
   }
+  const features=style==='moment'?sceneFeatures(pixels,previous):{}
   previous=pixels
   const text=cues.filter(q=>q.a<at+len&&q.b>at).map(q=>q.text).join(' ').slice(0,360)
   const sound=pool[clip.id].analysis
@@ -123,7 +124,7 @@ async function reelSamples(list,style,topic,ai,report,active){
   const brightness=light/(pixels.length/32)
   const penalty=brightness<13||brightness>246?2:previous&&samples.length&&change<1500?.35:0
   const score=-penalty+energy*.45+detail/26000+change/360000+Math.min(.4,text.length/140)+(/[?!]|\b(how|why|secret|mistake)\b/i.test(text)?.45:0)+(topic?sampleScore(pixels,topic.toLowerCase(),text):0)-(quiet?1:0)-(len<unit*.7?.5:0)
-  samples.push({at,len,score,text})
+  samples.push({at,len,score,text,...features})
   if(ai)images.push({jpeg:canvas.toDataURL('image/jpeg',.82).split(',')[1],text})
   if(samples.length%5===0)await new Promise(r=>setTimeout(r,0))
  }

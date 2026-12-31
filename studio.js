@@ -27,7 +27,12 @@ function binView(){
 function draw(){
  let c=cuts[idx],t=Math.max(0,pos-start(idx)),a=pool[c.id],over=pool[c.overlay],w=view.width,h=view.height
  paintFrame(c,t,w,h);paintLogo(w,h)
- const cue=c.text?null:a.cues.find(q=>q.a<=c.a+t*c.rate&&q.b>c.a+t*c.rate)
+ if(playing&&ctx&&(bed||liftGain)){
+  const amp=reelEnvelope(c,t,pos,total())
+  const gain=bed?.gain||liftGain
+  if(gain)gain.gain.setTargetAtTime(amp*(bed?mixLevel:reelLevel(c)),ctx.currentTime,.055)
+ }
+ const cue=c.text||c.hideCaptions?null:a.cues.find(q=>q.a<=c.a+t*c.rate&&q.b>c.a+t*c.rate)
  let line=c.text||cue?.text
  if(line&&c.reelStyle&&(!original||recording))reelText(g,c,t,w,h,line,cue)
  else if(line){g.font='bold '+Math.round(Math.min(w,h)*.047)+'px Arial';g.textAlign='center';let lines=[''],lh=Math.min(w,h)*.066

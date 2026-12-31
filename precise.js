@@ -75,6 +75,13 @@ async function mixOffline(duration){
   const node=off.createBufferSource(),gain=off.createGain()
   node.buffer=buffer;node.loop=loop;node.playbackRate.value=rate;gain.gain.value=vol
   node.connect(gain).connect(off.destination);node.start(at,offset);node.stop(at+d)
+  if(loop){
+   let k=0,base=0
+   for(let time=at;time<at+d;time+=.05){
+    while(k<cuts.length-1&&time>=base+lengthOf(cuts[k]))base+=lengthOf(cuts[k++])
+    gain.gain.setTargetAtTime(vol*reelEnvelope(cuts[k],time-base,time,duration),time,.055)
+   }
+  }
  }
  let t=0
  for(const c of cuts){if(c.vol&&buffers.has(c.id))add(buffers.get(c.id),c.vol,c.rate,t,c.a,lengthOf(c),false);t+=lengthOf(c)}

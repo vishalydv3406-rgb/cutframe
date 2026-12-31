@@ -9,7 +9,7 @@
  <div id="inLeft">
  <small id="inLabel">✦　AUTO EDIT</small>
  <h1 id="inTitle">Drop a video.<br><em>Get a Reel.</em></h1>
- <p id="inNote">Keep one continuous moment, up to 60 seconds. Choose music here or use your own.</p>
+ <p id="inNote">Find one moment up to 60 seconds. Get a vertical edit with music, smart framing and captions when speech is detected.</p>
  <div id="inDrop"><button id="inPick" class="inPrimary">↑　Choose video</button><span>or drop clips here to start</span></div>
  <input type="file" id="inFiles" hidden multiple accept="video/*,audio/*">
  <input type="file" id="inMusic" hidden accept="${songTypes}">
@@ -20,8 +20,8 @@
  <div class="inRow"><button id="inCatalog">♫　Choose music</button><button id="inSong">Upload song</button><button id="inSound" title="Song settings" hidden>Adjust</button></div>
  <details id="inOptions"><summary>Edit preferences</summary>
  <label>Find spoken topic<input id="inTopic" placeholder="Optional keyword" maxlength="90"></label>
- <label>Use transcript<input id="inSpeech" type="checkbox"></label>
- <small class="inHint">Topic or transcript downloads a local speech model on first use. Up to 20 min and 200 MiB per file.</small>
+ <label>AI speech analysis<input id="inSpeech" type="checkbox" checked></label><label>Show captions<input id="inCaptions" type="checkbox" checked></label>
+ <small class="inHint">Speech analysis downloads a model on first use. Up to 20 min and 200 MiB per file.</small>
  <label>Output<select id="inMode"><option value="one">One Reel</option><option value="three">Three Reels</option><option value="full">Full video</option></select></label>
  <label id="inDuration">Max length<select id="inLength"><option>8</option><option>15</option><option>30</option><option>45</option><option selected>60</option></select></label>
  <label id="inFitLabel">Keep full frame<input id="inFit" type="checkbox"></label>
@@ -31,7 +31,7 @@
  <button hidden id="inApply">Apply changes</button></details>
  <div id="inFinish" hidden><button id="inExport" class="inPrimary">Download video ↓</button>
  <div class="inRow"><button id="inAgain">New video</button><button id="inAdvanced">Edit timeline</button></div></div>
- <div id="inInfo" role="status">Private by default · Files stay in this tab</div>
+ <div id="inInfo" role="status">Local editing · First speech edit downloads an AI model</div>
  </div>
  <div id="inShow">
  <div id="inPoster"><canvas width="540" height="960" id="inArt"></canvas><div class="inFilm">●　SAMPLE EDIT</div>
@@ -73,10 +73,10 @@
   const slider=$('momentStart')
   slider.max=Math.max(0,asset.duration-total());slider.value=first.a;slider.hidden=slider.max<.1||autoVersions.length>0
   $('momentRange').textContent=asset.name+' · '+stamp(first.a)+' – '+stamp(end)
-  const speech=$('inSpeech').checked||$('inTopic').value.trim()
+  const speech=!asset.silent&&($('inSpeech').checked||$('inTopic').value.trim())
   $('momentReason').textContent=first.manual?'Your selected range':first.reason?
-   ($('inTopic').value.trim()&&!first.matched?'No keyword match · ':'')+first.reason:
-   (speech?'Transcript unavailable · ':'')+(slider.max<.1?'Whole recording':autoVersions.length?'Separate source range':asset.analysis?'Audio pauses & picture quality':'Visual selection · drag to change start')
+   (asset.aiSpeech?'AI transcript · ':'')+($('inTopic').value.trim()&&!first.matched?'No keyword match · ':'')+first.reason:
+   (speech?'Transcript unavailable · ':'')+(slider.max<.1?'Full clip · auto framing':autoVersions.length?'Separate source range':asset.analysis?'Scene & audio analysis':'Scene analysis · drag to change start')
   $('inNote').textContent=total().toFixed(1)+'s · Continuous video · 9:16'
  }
  $('momentStart').oninput=e=>{
@@ -165,6 +165,7 @@
   if(bed){mixLevel=level;bed.gain.gain.value=level}
   try{
    await autoCut(seconds,style,$('inMute').checked,{kind,input,smart:true,continuous:style==='smart',speech:$('inSpeech').checked||!!$('inTopic').value.trim(),topic:$('inTopic').value.trim(),mix:level,ready:finish,prepare(group){
+    for(const c of group)c.hideCaptions=!$('inCaptions').checked
     for(const c of group)if(kind!=='full'&&$('inFit').checked){c.fitFrame=true;c.fx={...c.fx,zoom:100,endZoom:100}}
     const title=$('inHook').value.trim()
     if(title&&group.length){

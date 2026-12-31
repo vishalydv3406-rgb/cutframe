@@ -152,12 +152,16 @@ async function autoCut(seconds=15,style='pulse',muted=false,config={}){
    plan={clips,shots:clips}
   }else if(config.continuous){
    if(config.speech){
-    try{await readMomentSpeech(input,report,active)}catch{}
+    const skip=document.createElement('button')
+    skip.textContent='Skip transcription';status.after(skip)
+    let skipped=false
+    skip.onclick=()=>{skipped=true;skip.disabled=true;report('Continuing with visual analysis…')}
+    try{await readMomentSpeech(input,report,()=>active()&&!skipped)}catch{report('Speech unavailable · checking scenes')}finally{skip.remove()}
     if(!active())return
    }
    const count=kind==='three'?3:1
    if(source<count)throw Error('Please choose a longer video.')
-   const samples=input.length===1&&source<=seconds*count?[]:await reelSamples(input,'pulse','',false,report,active)
+   const samples=await reelSamples(input,'moment','',false,report,active)
    if(!active())return
    const choices=momentChoices(input,seconds,count,samples,config.topic)
    if(choices.length!==count)throw Error('Choose a longer recording or select One Reel.')
