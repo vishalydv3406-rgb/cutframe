@@ -92,7 +92,7 @@ function waveform(d,c){
 function audioLab(){
  if(demo){popup('<h3>Audio lab</h3><p>The animated sample is silent. <a href="speaker-check.html" target="_blank" rel="noopener">Test two voice grouping methods ↗</a> Import a video with sound to build waveforms, find quiet gaps or run Whisper on your device.</p><button class="accent" onclick="modal.close();files.click()">Import video</button>');return}
  let a=pool[cuts[idx].id]
- popup('<h3>Audio lab</h3><b id="audioName"></b><p class="note">Analyze the selected source locally. Browser decoding supports up to 20 minutes and 350 MB per file here. For longer sources use the offline tool and load SRT.</p><button id="scan">Analyze waveform</button><hr><h3>Whisper captions</h3><select id="model"><option value="tiny">Tiny · faster</option><option value="base">Base · larger</option></select><select id="lang"><option value="">Auto language</option><option>english</option><option>hindi</option><option>tamil</option><option>telugu</option><option>french</option><option>spanish</option></select><p class="note">Transcribe downloads the model and runtime from Hugging Face and jsDelivr. Inference runs in this browser. Successful results replace this source’s SRT cues.</p><button class="accent" id="asr">Transcribe</button><hr><h3>Voice groups · experimental</h3><p class="note">Use timed SRT or Whisper lines. Similar sounding lines are grouped on device. Overlap, noise and changes of microphone can confuse the grouping. Review before applying.</p><label><input type="checkbox" id="useEcapa"> Use ECAPA · 42 MB download from Hugging Face, runtime from jsDelivr</label><p><label>ECAPA speakers <select id="voiceCount"><option value="0">Estimate</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></p><button id="voiceScan">Group voices</button><button id="voiceUndo">Restore previous labels</button><div id="voiceReview"></div><p id="job" aria-live="polite"></p>')
+ popup('<h3>Audio lab</h3><b id="audioName"></b><p class="note">Analyze the selected source locally. Browser decoding supports up to 20 minutes and 350 MB per file here. For longer sources use the offline tool and load SRT.</p><button id="scan">Analyze waveform</button><hr><h3>Whisper captions</h3><select id="model"><option value="tiny">Tiny · faster</option><option value="base">Base · larger</option></select><select id="lang"><option value="">Auto language</option><option>english</option><option>hindi</option><option>tamil</option><option>telugu</option><option>french</option><option>spanish</option></select><p class="note">Transcribe downloads the model and runtime from Hugging Face and jsDelivr. Inference runs in this browser. Successful results replace this source’s SRT cues.</p><button class="accent" id="asr">Transcribe</button><hr><h3>Voice groups · experimental</h3><p class="note">Use timed SRT or Whisper lines. Similar sounding lines are grouped on device. Overlap, noise and changes of microphone can confuse the grouping. Review before applying.</p><label><input type="checkbox" id="useEcapa"> Use ECAPA · 42 MB download from Hugging Face, runtime from jsDelivr</label><p><label>Choose the known speaker count when possible. Automatic grouping can split one voice into several groups.<br>ECAPA speakers <select id="voiceCount"><option value="0">Estimate</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></p><button id="voiceScan">Group voices</button><button id="voiceUndo">Restore previous labels</button><div id="voiceReview"></div><p id="job" aria-live="polite"></p>')
  $('audioName').textContent=a.name
  let worker,cancelled=false,job=$('job')
  const canRestore=()=>a.voiceBackup&&a.voiceBackup.applied===a.cues
@@ -107,7 +107,7 @@ function audioLab(){
   if(a.duration>1200||a.file.size>350e6){job.textContent='Source exceeds browser limit. Use the offline tool.';return}
   if(speech==='voices'&&!a.cues.length){job.textContent='Load SRT or transcribe this source first.';return}
   if(speech==='voices'&&a.cues.some(q=>/^[^:：]{1,32}[:：]\s+/.test(q.text))){job.textContent='Existing speaker prefixes are protected. Load an unlabelled transcript to group it.';return}
-  $('voiceReview').replaceChildren()
+  $('voiceCount').onchange=null;$('voiceReview').replaceChildren()
   $('voiceScan').disabled=$('voiceUndo').disabled=$('scan').disabled=$('asr').disabled=true;job.textContent='Decoding audio…'
   try{
    const offline=new OfflineAudioContext(1,1,16000)
@@ -122,14 +122,17 @@ function audioLab(){
    if(a.analysis.max<.001)throw Error('No audible signal detected.')
    if(!speech){job.textContent=a.analysis.quiet.length+' quiet gaps ≥ 0.6 s. Try “Remove silence” or “Normalize audio”.';return}
    if(speech==='voices'){
-    worker=new Worker($('useEcapa').checked?'speaker.js':'voice-worker.js')
-    const groups=await new Promise((ok,no)=>{
+    worker=new Worker($('useEcapa').checked?'speaker.js?v=28':'voice-worker.js')
+    const answer=await new Promise((ok,no)=>{
      worker.onerror=()=>no(Error('Voice analysis unavailable'))
-     worker.onmessage=({data})=>{if(data.error)no(Error(data.error));else if(data.groups)ok(data.groups);else job.textContent=data.status}
-     worker.postMessage({audio:mono,count:+$('voiceCount').value,cues:a.cues.map(({a,b})=>({a,b}))},[mono.buffer])
+     worker.onmessage=({data})=>{if(data.error)no(Error(data.error));else if(data.groups)ok(data);else job.textContent=data.status}
+     worker.postMessage({audio:mono,preview:true,count:+$('voiceCount').value,cues:a.cues.map(({a,b})=>({a,b}))},[mono.buffer])
     })
     if(cancelled)return
-    const box=$('voiceReview'),names=new Map()
+    const box=$('voiceReview')
+    function review(choice){
+    const groups=choice.slice(),names=new Map()
+    box.replaceChildren()
     for(const id of new Set(groups.filter(Boolean))){
      const p=document.createElement('p'),input=document.createElement('input'),lines=a.cues.filter((q,i)=>groups[i]===id)
      input.maxLength=32;input.value='Voice '+id;input.setAttribute('aria-label','Label for voice '+id)
@@ -137,6 +140,27 @@ function audioLab(){
     }
     if(!names.size){job.textContent='No long enough audible lines.';return}
     job.textContent=groups.filter(n=>!n).length+' ungrouped lines. Rename or merge groups by typing the same name.'
+    const editor=document.createElement('details'),summary=document.createElement('summary'),page=document.createElement('div')
+    summary.textContent='Correct individual lines'
+    editor.append(summary,page);box.append(editor)
+    function linesAt(start){
+     page.replaceChildren()
+     for(let i=start;i<Math.min(a.cues.length,start+10);i++){
+      const q=a.cues[i],p=document.createElement('p'),pick=document.createElement('select')
+      pick.setAttribute('aria-label','Speaker for line '+(i+1))
+      pick.add(new Option('No label',''))
+      for(const [n,label] of names)pick.add(new Option(label.value,String(n)))
+      pick.value=groups[i]?String(groups[i]):''
+      pick.onchange=()=>{groups[i]=Number(pick.value)||null}
+      p.append(pick,' '+stamp(q.a)+' · '+q.text);page.append(p)
+     }
+     for(const [label,offset] of [['Previous',-10],['Next',10]]){
+      const button=document.createElement('button');button.textContent=label
+      button.disabled=start+offset<0||start+offset>=a.cues.length
+      button.onclick=()=>linesAt(start+offset);page.append(button)
+     }
+    }
+    editor.ontoggle=()=>{if(editor.open)linesAt(0)}
     const b=document.createElement('button');b.className='accent';b.textContent='Apply labels'
     b.onclick=()=>{
      const previous=a.cues
@@ -146,7 +170,18 @@ function audioLab(){
      })
      a.voiceBackup={previous,applied};a.cues=applied;render();draw();autosave();modal.close();msg('Voice labels applied. Use Audio lab to restore them in this session.')
     }
-    box.append(b);return
+    box.append(b)
+    }
+    if(answer.variants){
+     const count=$('voiceCount')
+     let current=count.value
+     count.onchange=()=>{
+      if(!confirm('Regroup these lines? This resets pending names and line corrections.')){count.value=current;return}
+      current=count.value;review(answer.variants[+current])
+     }
+     review(answer.variants[+current])
+    }else review(answer.groups)
+    return
    }
    job.textContent='Loading speech engine…'
    worker=new Worker('speech.js',{type:'module'})

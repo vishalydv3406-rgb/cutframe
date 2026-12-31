@@ -85,3 +85,30 @@ For self-hosting, run docs/vault.sql against a dedicated Postgres database. Gran
 ## Evaluating speech
 
 The voice check now reports both known and estimated speaker counts using the same embeddings. For your own short two-speaker conversation supply matching audio and a standard RTTM file. Each SPEAKER row uses columns 4 and 5 for the start and duration in seconds and column 8 for the reference identity. The scoring function maps at most one anonymous group to each speaker. Extra groups and skipped turns count against the score. The two-speaker reference requirement applies to this evaluation only.
+
+## Long-term media copies
+
+Choose Projects → Portable backups → Encrypted media. Encrypt Project writes a .cfmedia file containing the current .cutframe project and its full original videos. Optional session music and graphics are excluded. Protect an existing MP4/WebM with Encrypt video or use the encrypted save actions on finished cloud or browser outputs. Choose a local or synced folder you control. CutFrame cannot check sync status. Cloud jobs still expire, so save each output promptly.
+
+A fresh random salt and passphrase derive a per-file AES-GCM key with PBKDF2-SHA256 (600,000 iterations). Each 4 MiB chunk authenticates the file header and uses its own counter IV. The header reveals type and size. Direct file writes use the browser save picker. Browsers without that picker have a 256 MiB fallback download limit. Some render pathways still buffer the rendered blob before encryption. Check free space for the archive and restored files. Decrypt to file produces a readable copy. Restore a decrypted .cutframe through Open archive. Protect your passphrase and verify a complete restore independently.
+
+## Browser voice review and test results
+
+After ECAPA analysis, changing the count between one and six reuses the computed group alternatives. It resets pending manual edits after confirmation. Open Correct individual lines to assign or remove a voice label on any cue. Apply and review before exporting.
+
+[Run the benchmark](https://vishalydv3406-rgb.github.io/cutframe/speaker-check.html) → Test three additional public conversations. The browser downloads the audio from [AppTek Call-Center Dialogues](https://huggingface.co/datasets/apptek-com/apptek_callcenter_dialogues) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The project stores no public recordings or transcript text. These results use the first 24 labelled turns per test row in the diarization configuration with reference boundaries. They measure speaker grouping only.
+
+| Row | Basic | ECAPA with two speakers | ECAPA automatic | Estimated groups |
+|---|---:|---:|---:|---:|
+| 0 | 20 | 21 | 21 | 3 |
+| 1 | 16 | 23 | 19 | 4 |
+| 2 | 19 | 22 | 21 | 4 |
+| Total out of 72 | 55 | 66 | 61 | |
+
+The sample is small. Automatic counting split voices on all three calls. Enter the known count when possible. Move the starting row to test other calls. Public dataset availability, order and model downloads may change.
+
+## Optional image workflow
+
+[Open the B-roll notebook](https://colab.research.google.com/github/vishalydv3406-rgb/cutframe/blob/main/CutFrame-Broll.ipynb) in a free runtime if available. Only enter non-sensitive prompts. The notebook fetches model weights to a hosted runtime. No source video is required. Save the PNG and use Vision & motion → Animate a PNG or JPEG to create a center-cropped four-second push-in. The notebook code was syntax checked. Hosted inference and free runtime availability are unverified.
+
+On a running local AI workstation, Vision & motion → Test workstation models submits two colored rectangles to Ollama and requests a landscape PNG from the diffusion service. It reports each outcome separately. This diagnostic does not run on GitHub Pages. Use the CLIP and headline options for on-device planning.

@@ -4,15 +4,31 @@ async function workstation(path,data){
  return path==='art'?r.blob():r.json()
 }
 function modelPanel(){
- popup('<h3>Vision & motion</h3><p class="note">Motion cards render on this device from text and shapes. Local vision sends up to 12 stills and caption excerpts to your configured Ollama service. Local image generation uses Stable Diffusion WebUI.</p><textarea class="wide" id="brief" aria-label="Creative direction" maxlength="900"></textarea><div class="matchPanel"><label>Target length in seconds <input type="number" step=".1" min=".1" id="matchLength"></label><button class="accent" id="colorMatch">Match offline</button><p class="note">Describe a visual subject, such as “blue mountains”. Offline matching uses colour, detail and captions. Optional AI downloads model files from Hugging Face and code from jsDelivr. Media is processed in your browser. Allow a few hundred MB and keep this panel open.</p><button id="clipMatch">Download & match with CLIP</button><button id="localTitle">Download & write a title</button><button id="browserPlan">Download & plan with CLIP + headline AI</button><p>Target length sets the initial selection. Instructions such as “speed up the hook” can shorten it further. Review before applying.</p></div><p><button id="visionPlan">Use Ollama</button><button id="generateImage">Use Stable Diffusion</button><button id="modelTest">Test workstation models</button></p><label>Motion card style <select id="motionStyle"><option>Orbit</option><option>Sunrise</option><option>Blueprint</option></select></label><button class="accent" id="motionClip">Create 4 s clip</button><button id="illustrate">Draw scene from brief</button><p class="note">Try neon city, orange mountain sunset or blue night forest. Procedural artwork runs offline.</p><div id="drawing"></div><p id="modelLog" role="status"></p><a href="https://github.com/vishalydv3406-rgb/cutframe/blob/main/docs/ADVANCED.md" target="_blank" rel="noopener">Setup and limitations ↗</a>')
- const log=$('modelLog'),buttons=['visionPlan','generateImage','motionClip','colorMatch','clipMatch','localTitle','browserPlan','illustrate','modelTest'].map($)
+ popup('<h3>Vision & motion</h3><p class="note">Motion cards render on this device from text and shapes. Local vision sends up to 12 stills and caption excerpts to your configured Ollama service. Local image generation uses Stable Diffusion WebUI.</p><textarea class="wide" id="brief" aria-label="Creative direction" maxlength="900"></textarea><div class="matchPanel"><label>Target length in seconds <input type="number" step=".1" min=".1" id="matchLength"></label><button class="accent" id="colorMatch">Match offline</button><p class="note">Describe a visual subject, such as “blue mountains”. Offline matching uses colour, detail and captions. Optional AI downloads model files from Hugging Face and code from jsDelivr. Media is processed in your browser. Allow a few hundred MB and keep this panel open.</p><button id="clipMatch">Download & match with CLIP</button><button id="localTitle">Download & write a title</button><button id="browserPlan">Download & plan with CLIP + headline AI</button><p>Target length sets the initial selection. Instructions such as “speed up the hook” can shorten it further. Review before applying.</p></div><p><button id="visionPlan">Use Ollama</button><button id="generateImage">Use Stable Diffusion</button><button id="modelTest">Test workstation models</button></p><label>Motion card style <select id="motionStyle"><option>Orbit</option><option>Sunrise</option><option>Blueprint</option></select></label><button class="accent" id="motionClip">Create 4 s clip</button><button id="illustrate">Draw scene from brief</button><p class="note">Try neon city, orange mountain sunset or blue night forest. Procedural artwork runs offline.</p><details><summary>Stable Diffusion without Docker</summary><p>Open the optional <a target="_blank" rel="noopener noreferrer" href="https://colab.research.google.com/github/vishalydv3406-rgb/cutframe/blob/main/CutFrame-Broll.ipynb">CutFrame notebook ↗</a> in a free Colab session if available. Google processes the prompt you enter there. No footage is needed. Download the PNG, then select it below.</p></details><input hidden type="file" accept="image/png,image/jpeg" id="stillInput"><button id="stillClip">Animate a PNG or JPEG</button><div id="drawing"></div><p id="modelLog" role="status"></p><a href="https://github.com/vishalydv3406-rgb/cutframe/blob/main/docs/ADVANCED.md" target="_blank" rel="noopener">Setup and limitations ↗</a>')
+ const log=$('modelLog'),buttons=['visionPlan','generateImage','motionClip','colorMatch','clipMatch','localTitle','browserPlan','illustrate','modelTest','stillClip'].map($)
  $('brief').value=demo?'blue mountains':promptBox.value
  $('matchLength').value=Math.max(.1,Math.min(480,Math.floor(total()*4)/10))
  const idle=busy=>buttons.forEach((b,i)=>b.disabled=busy||(i<2||i===8)&&!onWorkstation)
  idle(false)
+ buttons[9].onclick=()=>$('stillInput').click()
+ $('stillInput').onchange=async e=>{
+  const file=e.target.files[0];e.target.value=''
+  if(!file)return
+  if(!['image/png','image/jpeg'].includes(file.type)||file.size>20*1024*1024){log.textContent='Select a PNG or JPEG up to 20 MiB.';return}
+  idle(true)
+  let image
+  try{
+   image=await createImageBitmap(file,{resizeWidth:1280})
+   const frame=document.createElement('canvas');frame.width=1280;frame.height=720
+   const scale=Math.max(1280/image.width,720/image.height),w=image.width*scale,h=image.height*scale
+   frame.getContext('2d').drawImage(image,(1280-w)/2,(720-h)/2,w,h)
+   await motionCard('',log,frame)
+  }catch(err){log.textContent=err.message}
+  finally{image?.close();idle(false)}
+ }
  buttons[8].hidden=!onWorkstation
  buttons[8].onclick=async()=>{idle(true);try{await checkLocalAI(log)}finally{idle(false)}}
- if(!onWorkstation)log.textContent='Ollama and Stable Diffusion require a local workstation. Browser models and motion cards are available here.'
+ if(!onWorkstation)log.textContent='The direct model buttons need the workstation. Use browser AI here or open the optional image notebook.'
  async function launch(fn){
   const text=$('brief').value.trim()
   if(!text)return
