@@ -1,0 +1,26 @@
+#magicReels{margin:9px 0 4px;font-weight:750;color:#141712;background:linear-gradient(110deg,#c4fa72,#8befc9);border:none;padding:11px;display:flex;align-items:center;justify-content:space-between}
+#magicReels span{font:700 10px monospace;letter-spacing:1px}
+dialog:has(#reelRoom){width:min(858px,96vw);background:#16171c;color:#f8f9fc;border:1px solid #42454e;padding:23px}
+#reelRoom{display:grid;grid-template-columns:minmax(190px, .86fr) 1.14fr;gap:26px;align-items:center;clear:both}
+#reelPhone{position:relative;overflow:hidden;border-radius:23px;border:5px solid #08090a;box-shadow:0 0 0 1px #43484e;aspect-ratio:9/16;background:#08090a;width:100%;max-width:340px;justify-self:center}
+#reelPhone canvas{display:block;width:100%;height:100%;max-height:none;object-fit:contain}
+#reelPhone span{position:absolute;left:14px;top:14px;background:#08090a9e;color:white;border-radius:8px;padding:4px 10px;font:11px monospace}
+#reelDesk{min-width:0;color:#f4f5f9}
+#reelDesk>small{color:#bdfa75;font:700 11px monospace;letter-spacing:2px}
+#reelDesk h3{font-size:30px;line-height:1.2;letter-spacing:-1px;margin:5px 0 13px}
+#reelDesk label{display:block;margin:9px 0 3px;color:#dbdfe5;font-size:13px}
+#reelDesk input,#reelDesk select,#reelDesk button:not(.accent){background:#24262c;color:#fff;border:1px solid #41444e;border-radius:10px;accent-color:#bdff71}
+#reelDesk input.wide{padding:9px;margin:3px 0}
+#reelDesk button{margin:0;padding:10px;font-weight:600}
+#reelDesk button:hover{filter:brightness(1.25)}
+#reelDesk .note,#reelStatus{font-size:12px;line-height:1.45;color:#b8bdc9;margin:8px 0}
+#reelStyles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#reelStyles small{display:block;font-weight:400;font-size:11px;margin-top:4px}
+#reelDesk #reelStyles [aria-pressed=true]{background:#2b3722;color:#cbff85;border-color:#b4f66c}
+#songMix{display:flex;gap:9px;align-items:center;font:bold 12px monospace;margin:12px 0}
+#songMix input{min-width:40px;flex:1}
+#songMix output{width:36px}
+#reelStrip{display:flex;overflow-x:auto;gap:5px}
+#reelStrip button{font:12px monospace}
+#reelCommit button{margin-right:5px}
+@media(max-width:670px){#reelRoom{grid-template-columns:1fr;gap:14px}#reelPhone{width:126px}dialog:has(#reelRoom){padding:13px}#reelDesk h3{font-size:24px}#reelDesk button{padding:8px 5px}}

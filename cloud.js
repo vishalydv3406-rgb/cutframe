@@ -20,7 +20,7 @@ async function remoteCall(path='',method='GET',body=null,download=false){
 }
 function cloudInput(){
  if(demo)throw Error('Import real footage or run the synthetic test.')
- if(bed||logoArt)throw Error('Remove browser-only master layers before cloud export.')
+ if(bed||logoArt||hasLift())throw Error('Use browser export for music and graphics, or remove them in Music + image first.')
  const used=[...new Set(cuts.flatMap(c=>c.overlay==null?[c.id]:[c.id,c.overlay]))]
  const files=used.map(id=>pool[id].file)
  if(used.length>8||files.reduce((n,f)=>n+f.size,0)>256*1024**2||cuts.length>180||total()>480.001)throw Error('This edit exceeds the free cloud limits. Use Local queue.')

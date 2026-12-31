@@ -6,6 +6,7 @@ const functions=code.slice(0,code.indexOf('function thumb'))+
  code.slice(code.indexOf('function edit('),code.indexOf('function zoom('))+
  code.slice(code.indexOf('function range('),code.indexOf('async function highlights('))
 vm.runInContext(functions+'\n'+fs.readFileSync('tools.js','utf8')+'\n'+` 
+const ratio={selectedIndex:0};function aspect(){}
 function halt(){}
 function seek(t){pos=t}
 pool=[{duration:10,cues:[{a:2,b:4,text:'First line'},{a:5,b:7,text:'First line'}]}]

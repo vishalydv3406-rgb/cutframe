@@ -9,7 +9,7 @@ async function api(path='',method='GET',body){
 let sending=false
 async function sendJob(id,index=false,farm=false){
  if(sending)return
- if(!index&&(bed||logoArt))return alert('Use browser recording for master layers or remove them before FFmpeg export.')
+ if(!index&&(bed||logoArt||hasLift()))return alert('Use browser recording for master layers or remove them before FFmpeg export.')
  if(demo)return alert('Import a real video first.')
  const media=pool.map(a=>a.file),manifest=snapshot(),label=$('transfer')
  const signature=JSON.stringify(media.map(f=>[f.size,f.name,f.lastModified]))

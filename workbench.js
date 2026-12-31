@@ -10,7 +10,7 @@ function settings(c){
  }
  return f
 }
-function paintFrame(c,t,w,h){
+function paintFrame(c,t,w,h,g=view.getContext("2d")){
  const a=pool[c.id],o=pool[c.overlay],overlay=o&&t+c.offset<o.duration
  const f=original&&!recording?defaults:fxDraft||settings(c)
  const duration=lengthOf(c),u=Math.min(1,t/duration)
@@ -135,7 +135,7 @@ function finalCheck(){
  if(!n)modal.append('No flags from available checks. Review playback and audio before publishing.')
 }
 function magic(){
- popup('<h3>Magic Edit</h3><p class="note">Create a rough cut using frame contrast, visual change and available captions. Review before applying.</p><label>Target seconds <input type="number" id="targetSec" min="0.1" step="0.1"></label><p><select id="pace" aria-label="Pacing"><option>Balanced</option><option>Fast</option><option>Cinematic</option></select></p><button class="accent" id="makeCut">Review rough cut</button>')
+ popup('<h3>Magic Edit</h3><button class="accent" onclick="magicReels()">✦ Make a Short or Reel with music</button><p class="note">Create a rough cut using frame contrast, visual change and available captions. Review before applying.</p><label>Target seconds <input type="number" id="targetSec" min="0.1" step="0.1"></label><p><select id="pace" aria-label="Pacing"><option>Balanced</option><option>Fast</option><option>Cinematic</option></select></p><button class="accent" id="makeCut">Review rough cut</button>')
  $('targetSec').value=Math.min(480,Math.max(.1,Math.floor(total()/2)))
  $('makeCut').onclick=()=>{let s=+$('targetSec').value;if(!(s>=.1&&s<total()))return alert('Enter a positive duration shorter than the edit.');let pace=$('pace').value;modal.close();plan((pace==='Fast'?'Faster hook and ':'')+s+' seconds '+pace)}
 }
@@ -147,7 +147,7 @@ function chapters(){
 }
 function palette(){
  popup('<h3>Commands</h3><input id="query" class="wide" placeholder="Filter tools…" aria-label="Command search"><div id="commands"></div>')
- const commands={'Welcome & demo':welcome,'Import footage':()=>files.click(),'Colour & motion':grade,'Clip settings':inspect,'View markers':markers,'Final Check':finalCheck,'Magic Edit':magic,'Audio lab':audioLab,'Transcript':transcript,'Export chapter suggestions':chapters,'Version history':showVersions,'Projects':projects,'Export':exportsMenu,'Toggle media panel (desktop)':()=>document.body.dataset.fold=document.body.dataset.fold==='true'?'false':'true','Switch theme':()=>{let t=document.body.dataset.theme;document.body.dataset.theme=t==='light'?'oled':t==='oled'?'dark':'light'},'Save current frame as PNG':()=>view.toBlob(blob=>save(blob,'frame.png'))}
+ const commands={'Welcome & demo':welcome,'Import footage':()=>files.click(),'Colour & motion':grade,'Clip settings':inspect,'View markers':markers,'Final Check':finalCheck,'Magic Edit':magic,'Magic Reels':magicReels,'Audio lab':audioLab,'Transcript':transcript,'Export chapter suggestions':chapters,'Version history':showVersions,'Projects':projects,'Export':exportsMenu,'Toggle media panel (desktop)':()=>document.body.dataset.fold=document.body.dataset.fold==='true'?'false':'true','Switch theme':()=>{let t=document.body.dataset.theme;document.body.dataset.theme=t==='light'?'oled':t==='oled'?'dark':'light'},'Save current frame as PNG':()=>view.toBlob(blob=>save(blob,'frame.png'))}
  function show(){
   $('commands').replaceChildren()
   for(let [s,fn] of Object.entries(commands)){
@@ -172,3 +172,5 @@ function textFile(ext){
  save(new Blob([t]),'captions.'+ext)
 }
 if(location.hash==='#agent')demoPlan()
+
+if(location.hash==='#reels'){enter();magicReels()}

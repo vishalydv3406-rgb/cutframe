@@ -27,8 +27,10 @@ function binView(){
 function draw(){
  let c=cuts[idx],t=Math.max(0,pos-start(idx)),a=pool[c.id],over=pool[c.overlay],w=view.width,h=view.height
  paintFrame(c,t,w,h);paintLogo(w,h)
- let line=c.text||a.cues.find(q=>q.a<=c.a+t*c.rate&&q.b>c.a+t*c.rate)?.text
- if(line){g.font='bold '+Math.round(Math.min(w,h)*.047)+'px Arial';g.textAlign='center';let lines=[''],lh=Math.min(w,h)*.066
+ const cue=c.text?null:a.cues.find(q=>q.a<=c.a+t*c.rate&&q.b>c.a+t*c.rate)
+ let line=c.text||cue?.text
+ if(line&&c.reelStyle&&(!original||recording))reelText(g,c,t,w,h,line,cue)
+ else if(line){g.font='bold '+Math.round(Math.min(w,h)*.047)+'px Arial';g.textAlign='center';let lines=[''],lh=Math.min(w,h)*.066
  for(let word of line.split(/\s+/)){let i=lines.length-1;if(lines[i]&&g.measureText(lines[i]+' '+word).width>w*.82)lines.push(word);else lines[i]=(lines[i]+' '+word).trim()}
  lines.forEach((line,i)=>{let width=Math.min(w*.9,g.measureText(line).width+38),y=h*.87-(lines.length-i-1)*lh;g.fillStyle='#000b';g.fillRect((w-width)/2,y-lh*.8,width,lh);g.fillStyle='white';g.fillText(line,w/2,y,width-20)})}
  $('scrub').value=pos/total()*10000
@@ -36,7 +38,7 @@ function draw(){
  $('time').textContent=stamp(pos)+' / '+stamp(total());$('needle').style.left=pos/total()*100+'%'
 }
 function halt(){
- bed?.track.pause();playing=false;run++;play.textContent='▶︎'
+ stopLift();bed?.track.pause();playing=false;run++;play.textContent='▶︎'
  for(let a of pool){a.v?.pause();a.bv?.pause()}
 }
 function seek(t,light=false){
@@ -57,7 +59,7 @@ async function toggle(rec=null){
  if(pos>=total()-.02)seek(0)
  let activeMs=0,token=++run;playing=true;play.textContent='Ⅱ'
  try{
- if(ctx)await wakeAudio()
+ if(hasLift())await prepareLift();else if(ctx)await wakeAudio()
  while(token===run){
  let c=cuts[idx],v=pool[c.id].v,b=pool[c.overlay]?.bv,base=start(idx),offset=pos-base
  if(v){
@@ -70,6 +72,7 @@ async function toggle(rec=null){
  if(token!==run)break
  if(bed)await syncBed(pos)
  if(token!==run)break
+ syncLift(c,pos)
  let begin=performance.now()
  if(rec?.state==='inactive'){rec.start(1000);rec.didStart=true}
  else if(rec?.state==='paused')rec.resume()
@@ -116,7 +119,7 @@ function render(){
  d.className='block '+['',o?'':'empty',c.vol?'sound':'empty',c.text||a.cues.length?'sub':'empty'][j]+(i===idx&&!j?' selected':'')
  d.style.width=100*lengthOf(c)/fullDuration+'%'
  if(!j)d.style.backgroundImage='linear-gradient(#0009,transparent),url('+a.pic+')'
- d.textContent=[a.name+(c.rate!==1?' ×'+c.rate:''),o?.name||'＋',c.vol?(demo?'Silent demo':'Audio ×'+c.vol):'Muted',c.text||(a.cues.length?'SRT':'＋')][j]
+ d.textContent=[a.name+(c.rate!==1?' ×'+c.rate:''),o?.name||'＋',(reelLevel(c)?'♫ Lift · ':'')+(c.vol?(demo?'Demo':'Audio ×'+c.vol):'Muted'),c.text||(a.cues.length?'SRT':'＋')][j]
  if(j===2&&!recording)waveform(d,c)
  d.title=d.textContent;d.onclick=e=>{
  let t=(e.clientX-tracks.getBoundingClientRect().left)/tracks.clientWidth*total()
@@ -130,9 +133,9 @@ function render(){
  }
 }
 function edit(fn,i=idx){
- halt();past.push(clone(cuts));if(past.length>60)past.shift();future=[];fn();seek(start(Math.max(0,Math.min(i,cuts.length-1))));autosave()
+ halt();past.push({clips:clone(cuts),format:ratio.selectedIndex});if(past.length>60)past.shift();future=[];fn();seek(start(Math.max(0,Math.min(i,cuts.length-1))));autosave()
 }
-function historyStep(from,to){if(from.length){to.push(clone(cuts));cuts=from.pop();seek(0);autosave();msg('Timeline restored · '+total().toFixed(2)+' seconds')}}
+function historyStep(from,to){if(from.length){to.push({clips:clone(cuts),format:ratio.selectedIndex});const prev=from.pop();cuts=prev.clips;ratio.selectedIndex=prev.format;seek(0);aspect();autosave();msg('Timeline restored · '+total().toFixed(2)+' seconds')}}
 function slice(c,t,d){return {...c,a:c.a+t*c.rate,b:Math.min(c.b,c.a+(t+d)*c.rate),offset:c.offset+t}}
 function split(){
  let c=cuts[idx],t=pos-start(idx),d=lengthOf(c)
@@ -274,14 +277,14 @@ function exportsMenu(){
  const mp4=window.MediaRecorder?.isTypeSupported('video/mp4')
  const webm=window.MediaRecorder?.isTypeSupported('video/webm')
  if(!mp4&&!webm)return popup('<h3>Video export</h3>This browser cannot record in MP4 or WebM. Try desktop Chrome or use the offline renderer. <button onclick="cloudPanel()">Cloud MP4</button> <button onclick="captionsFile()">Export SRT</button><button onclick="queuePanel()">Local queue</button>')
- popup('<h3>Export video</h3><p><button class="accent" onclick="preciseRender()">Frame-by-frame WebM</button><button onclick="cloudPanel()">Cloud MP4</button></p><p class="note">Frame export uses the current canvas size and explicit timestamps. Up to 120 s, master only. Speed changes shift pitch. Cloud rendering is optional.</p>Record in real time. Keep this tab visible. For long projects, use Projects → Import / export JSON and render offline with FFmpeg.<p><select aria-label="Resolution" id="resolution"><option value="1">720p</option><option value="1.5">1080p</option></select><select aria-label="File format" id="format">'+(webm?'<option>WebM</option>':'')+''+(mp4?'<option>MP4</option>':'')+'</select></p><p><button onclick="captionsFile()">Export SRT</button><button onclick="queuePanel()">Local queue</button><button class="accent" onclick="record()">'+(delivery(cuts)?'Render master + 3 Shorts':'Render video')+'</button><button onclick="recoveryPanel()">Split between devices</button><button onclick="record(true)">3 vertical Shorts</button></p><small>Shorts rank candidate starts within each third using captions, indexed scenes and cuts. Up to 30 seconds per excerpt.</small>')
+ popup('<h3>Export video</h3><p><button class="accent" onclick="preciseRender()">Frame-by-frame WebM</button><button onclick="cloudPanel()">Cloud MP4</button></p><p class="note">Browser exports include Lift and animated captions. Cloud and local FFmpeg use standard captions. Frame export uses the current canvas size and explicit timestamps. Up to 120 s, master only. Speed changes shift pitch. Cloud rendering is optional.</p>Record in real time. Keep this tab visible. For long projects, use Projects → Import / export JSON and render offline with FFmpeg.<p><select aria-label="Resolution" id="resolution"><option value="1">720p</option><option value="1.5">1080p</option></select><select aria-label="File format" id="format">'+(webm?'<option>WebM</option>':'')+''+(mp4?'<option>MP4</option>':'')+'</select></p><p><button onclick="captionsFile()">Export SRT</button><button onclick="queuePanel()">Local queue</button><button class="accent" onclick="record()">'+(delivery(cuts)?'Render master + 3 Shorts':'Render video')+'</button><button onclick="recoveryPanel()">Split between devices</button><button onclick="record(true)">3 vertical Shorts</button></p><small>Shorts rank candidate starts within each third using captions, indexed scenes and cuts. Up to 30 seconds per excerpt.</small>')
 }
 async function record(shorts=false){
  let scale=+$('resolution').value,ext=$('format').value.toLowerCase(),previous=pos
  modal.close();let tokenBefore=run,old=cuts,r=ratio.selectedIndex,t=total(),results=[],expected=[]
  recording=true;$('app').inert=true;$('stop').hidden=false
  try{
- if(ctx)await wakeAudio()
+ if(hasLift())await prepareLift();else if(ctx)await wakeAudio()
  if(run!==tokenBefore)return
  const bundle=!shorts&&delivery(old),excerpts=discoverShorts(old)
  if(shorts||bundle){if(excerpts.length!==3)throw Error('Footage too short for three Shorts.')}
@@ -295,7 +298,7 @@ async function record(shorts=false){
  }
  if(!cuts.length)break
  seek(0)
- let stream=view.captureStream(30);if(bus&&(bed||cuts.some(c=>!pool[c.id].silent&&!pool[c.id].art&&c.vol)))stream.addTrack(bus.stream.getAudioTracks()[0])
+ let stream=view.captureStream(30);if(bus&&(bed||hasLift()||cuts.some(c=>!pool[c.id].silent&&!pool[c.id].art&&c.vol)))stream.addTrack(bus.stream.getAudioTracks()[0])
  let rec=new MediaRecorder(stream,{mimeType:'video/'+ext,videoBitsPerSecond:4500000*scale*scale}),parts=[]
  rec.ondataavailable=e=>parts.push(e.data)
  let done=new Promise(ok=>rec.onstop=ok)

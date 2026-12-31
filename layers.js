@@ -19,7 +19,11 @@ function paintLogo(w,h){
  g.drawImage(logoArt,w*.96-logoArt.width*k,h*.04,logoArt.width*k,logoArt.height*k)
 }
 function layerPanel(){
- popup('<h3>Master layers</h3><p>Use your own files. These layers play across the whole timeline and are included in browser recordings only. Reloading or opening another project clears them.</p><label>Looping soundtrack <input type="file" id="musicFile" accept="audio/*"></label><p id="musicName"></p><label>Mix level <input id="mixLevel" type="range" min="0" max="100"></label><button id="clearMusic">Remove audio</button><hr><label>Corner graphic <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp"></label><p><label>Width <input id="logoSize" type="range" min="5" max="55"></label><button id="clearLogo">Remove image</button></p><button class="accent" onclick="modal.close()">Done</button>')
+ popup('<h3>Master layers</h3><p>Original song · Lift　120 BPM</p><label>Mix <input type="range" id="liftMix" min="0" max="100"></label><button id="applyLift">Apply song</button><button id="muteLift">Remove song</button><p class="note">An imported soundtrack takes priority over Lift. Use browser export for music.</p><hr><p>Use your own files. These layers play across the whole timeline and are included in browser recordings only. Reloading or opening another project clears them.</p><label>Looping soundtrack <input type="file" id="musicFile" accept="audio/*"></label><p id="musicName"></p><label>Mix level <input id="mixLevel" type="range" min="0" max="100"></label><button id="clearMusic">Remove audio</button><hr><label>Corner graphic <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp"></label><p><label>Width <input id="logoSize" type="range" min="5" max="55"></label><button id="clearLogo">Remove image</button></p><button class="accent" onclick="modal.close()">Done</button>')
+ $('liftMix').value=Math.round(100*(cuts[0].reelMix??.3))
+ const updateLift=n=>{modal.close();edit(()=>cuts=cuts.map(c=>({...c,reelMix:n})));msg(n?'Lift · '+Math.round(n*100)+'%':'Lift removed')}
+ $('applyLift').onclick=()=>updateLift(+$('liftMix').value/100)
+ $('muteLift').onclick=()=>updateLift(0)
  $('musicName').textContent=bed?.name||'No soundtrack'
  $('mixLevel').value=mixLevel*100;$('logoSize').value=logoSize
  $('mixLevel').oninput=e=>{mixLevel=e.target.value/100;if(bed)bed.gain.gain.value=mixLevel}

@@ -237,4 +237,7 @@ function trim(side){
  edit(()=>cuts[idx]=side==='in'?slice(c,t,d-t):slice(c,0,t))
 }
 
-function plan(raw){return direct(raw)}
+function plan(raw){
+ if(/\b(?:reels?|shorts?|tiktok)\b/i.test(raw)&&!/(?:3|three)\s+(?:vertical\s+)?(?:shorts|reels)|after (?:the )?final|\bshort (?:pause|fade|intro|hook|clip)\b/i.test(raw))return magicReels(raw)
+ return direct(raw)
+}
