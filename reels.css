@@ -41,3 +41,7 @@ dialog:has(#reelRoom){width:min(858px,96vw);background:#16171c;color:#f8f9fc;bor
 #songInfo{overflow-wrap:anywhere}
 #songControls label{display:block;margin:9px 0}
 #songControls output{color:var(--ai)}
+#quickStart #autoKind{grid-column:1/-1;margin:0;max-width:100%;padding:7px}
+#autoTabs{display:flex;gap:2px}
+#autoTabs button{padding:6px;flex:1;font-size:12px}
+#autoTabs button:disabled{opacity:1;background:#c2f88b;color:#123315}

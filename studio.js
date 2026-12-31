@@ -112,7 +112,7 @@ function render(){
  $('scale').onclick=e=>seek((e.clientX-tracks.getBoundingClientRect().left)/tracks.clientWidth*total())
  if(typeof pins==="function")pins()
  const fullDuration=total()
- if(cuts[0]?.autoSummary){$('autoResult').hidden=false;$('autoSummary').textContent=total().toFixed(1)+' s · '+cuts.length+' clips · '+(bed?.name||(hasLift()?'Lift':'original audio'))}
+ if(cuts[0]?.autoSummary){renderAutoTabs();$('autoResult').hidden=false;$('autoSummary').textContent=total().toFixed(1)+' s · '+cuts.length+' clips · '+(bed?.name||(hasLift()?'Lift':'original audio'))}
  if(delivery(cuts))$('status').textContent+=' · Master + 3 Shorts'
  for(let j=0;j<4;j++){
  let lane=document.createElement('div');lane.className='lane';tracks.insertBefore(lane,$('needle'))
@@ -182,7 +182,7 @@ async function ingest(list,replace=false,expected=null){
   try{validateProject(expected,added,false)}
   catch{added.forEach(release);throw Error('Video metadata does not match this archive.')}
  }
- if(demo||replace){if(replace)clearLayers();pool.forEach(release);remember=false;versions=[];lastSaved="";projectId=projectName="";$("session").textContent="Local session";cuts=[];pool=[];past=[];future=[];demo=false;mode.textContent='Local footage';$('title').textContent='My edit';hint.textContent='Hover to append or overlay footage. Save your timeline from Project before closing.'}
+ if(demo||replace){resetAutoVersions();if(replace)clearLayers();pool.forEach(release);remember=false;versions=[];lastSaved="";projectId=projectName="";$("session").textContent="Local session";cuts=[];pool=[];past=[];future=[];demo=false;mode.textContent='Local footage';$('title').textContent='My edit';hint.textContent='Hover to append or overlay footage. Save your timeline from Project before closing.'}
  pool.push(...added);binView()
  let append=()=>added.forEach(a=>cuts.push(clip(a.id)))
  if(cuts.length)edit(append,cuts.length);else{append();seek(0)}
@@ -265,7 +265,7 @@ function validateProject(p,pool,demo){
 }
 function restore(p,key=''){
  validateProject(p,pool,demo)
- modal.close();halt();clearLayers();versions=[];lastSaved="";remember=false;projectId=key;projectName=typeof p.name==='string'&&p.name?p.name:'My edit'
+ modal.close();halt();resetAutoVersions();clearLayers();versions=[];lastSaved="";remember=false;projectId=key;projectName=typeof p.name==='string'&&p.name?p.name:'My edit'
  $('title').textContent=projectName;$('session').textContent=key?'✓ Saved locally':'Local session'
  p.media.forEach((a,i)=>pool[i].cues=a.cues);ratio.selectedIndex=p.ratio
  past=[];future=[];cuts=p.cuts;seek(0);aspect();msg('Restored '+projectName)

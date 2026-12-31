@@ -88,7 +88,7 @@ function songPanel(){
  $('removeTrack').onclick=()=>{songRequest++;stop();clearBed();render();draw();update()}
  $('songAuto').onclick=()=>{stop();modal.close();if(demo)$('autoFiles').click();else autoCut(+$('quickLength').value,"pulse",$('songOnly').checked)}
 }
-async function importMedia(list,automatic=false){
+async function importMedia(list,automatic=false,config={}){
  if(importing||recording)return
  const music=list.filter(f=>f.type.startsWith('audio/')||/\.(mp3|aac|wav|m4a|flac|ogg|opus)$/i.test(f.name))
  const video=list.filter(f=>!music.includes(f))
@@ -98,7 +98,7 @@ async function importMedia(list,automatic=false){
   try{await setSoundtrack(music[0]);msg('Added '+bed.name)}
   catch(e){alert(e.message);return}
  }
- if(video.length&&automatic)await autoCut(+$('quickLength').value,'pulse',$('songOnly').checked)
+ if(video.length&&automatic)await autoCut(+$('quickLength').value,config.style||'pulse',$('songOnly').checked,config)
  else if(!video.length&&music.length)songPanel()
 }
 async function analyzeSources(list,active,report){
@@ -124,24 +124,74 @@ function quickPlan(list,samples,seconds,style,mix,muted){
  }
  return plan
 }
-async function autoCut(seconds=15,style='pulse',muted=false){
+async function autoCut(seconds=15,style='pulse',muted=false,config={}){
  if(importing||recording)return
  if(demo){$('autoFiles').click();return}
  if(total()<.1)return alert('Use a longer recording.')
- popup('<h3>✦ Editing your video</h3><p id="autoStatus" role="status">Choosing highlights…</p><progress class="wide"></progress><p>Ranking scenes, balancing audio and framing for 9:16. Your original files stay on this device.</p><button onclick="modal.close()">Cancel</button>')
+ const kind=config.kind||$('autoKind').value
+ popup('<h3>✦ Editing your video</h3><p id="autoStatus" role="status">Choosing highlights…</p><progress class="wide"></progress><p>Checking timing, balancing audio and preparing the timeline. Your original files stay on this device.</p><button onclick="modal.close()">Cancel</button>')
  const status=$('autoStatus'),active=()=>modal.open&&status.isConnected,report=t=>status.textContent=t
  try{
   await analyzeSources(cuts,active,report)
   if(!active())return
-  const samples=await reelSamples(cuts,style,'',false,report,active)
-  if(!active())return
-  const plan=quickPlan(cuts,samples,Math.min(seconds,total()),style,bed?0:.20,muted)
   const source=total()
+  const mix=bed?0:config.mix??.20
+  let plan,versions=[]
+  if(kind==='full'){
+   const result=await buildEdit(cuts,[{op:'dedupe'},{op:'tighten',minimum:.75},{op:'normalize'},{op:'hook',seconds:3,rate:1.5}])
+   const clips=result.list.map(c=>({...c,autoSummary:true,reelMix:mix,vol:muted?0:c.vol,fx:{...c.fx,contrast:108,saturation:105},followUp:0}))
+   plan={clips,shots:clips}
+  }else{
+   const samples=await reelSamples(cuts,style,config.topic||'',!!config.ai,report,active)
+   if(!active())return
+   if(kind==='three'){
+    const plans=splitAutoPlans(cuts,samples,seconds,style,mix,muted)
+    versions=plans.map((p,i)=>p.clips.map(c=>({...c,autoIndex:i})))
+    plan={clips:clone(versions[0]),shots:plans[0].shots}
+   }else plan=quickPlan(cuts,samples,Math.min(seconds,source),style,mix,muted)
+   if(config.hook)plan.clips[0].text=config.hook
+  }
+  if(!active())return
+  autoVersions=versions
   modal.close();if(original)compareGrade()
-  edit(()=>{cuts=plan.clips;ratio.selectedIndex=1},0);aspect()
+  edit(()=>{cuts=plan.clips;if(kind!=='full')ratio.selectedIndex=1},0);aspect()
   const summary=source.toFixed(1)+' s → '+total().toFixed(1)+' s · '+plan.shots.length+' shots · '+(bed?bed.name:'Lift')
   $('autoResult').hidden=false;$('autoSummary').textContent=summary
   msg(summary+' · Undo to restore the full recording.')
   await toggle()
  }catch(e){if(active())status.textContent=e.message;else msg(e.message)}
+}
+
+function splitAutoPlans(source,samples,seconds,style,mix,mute){
+ const block=span(source)/3
+ if(block<1)throw Error('Use at least three seconds of footage for three Reels.')
+ return [0,1,2].map(i=>{
+  const begin=i*block,end=begin+block
+  const options=samples.filter(x=>x.at>=begin&&x.at<end-.05).map(s=>({...s,len:Math.min(end-s.at,s.len)}))
+  if(!options.length)options.push({at:begin,len:block,score:0})
+  return quickPlan(source,options,Math.min(seconds,block),style,mix,mute)
+ })
+}
+let autoVersions=[]
+function chooseAutoVersion(n){
+ if(recording||importing||!autoVersions[n])return
+ const current=cuts[0]?.autoIndex
+ if(current!=null&&autoVersions[current])autoVersions[current]=clone(cuts)
+ edit(()=>{cuts=clone(autoVersions[n]);ratio.selectedIndex=1},0)
+ aspect();toggle()
+}
+function resetAutoVersions(){
+ autoVersions=[]
+ $('autoTabs')?.replaceChildren()
+}
+function renderAutoTabs(){
+ const row=$('autoTabs')
+ row.replaceChildren()
+ if(autoVersions.length!==3||cuts[0]?.autoIndex==null)return
+ autoVersions.forEach((v,i)=>{
+  const b=document.createElement('button')
+  b.textContent='Reel '+(i+1)
+  b.disabled=cuts[0].autoIndex===i
+  b.onclick=()=>chooseAutoVersion(i);row.append(b)
+ })
 }

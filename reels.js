@@ -124,7 +124,7 @@ async function reelSamples(list,style,topic,ai,report,active){
   if(samples.length%5===0)await new Promise(r=>setTimeout(r,0))
  }
  if(ai&&active()){
-  const result=await inferBrowser('clip',topic||'a striking, visually interesting moment',images,$('reelStatus'))
+  const result=await inferBrowser('clip',topic||'a striking, visually interesting moment',images,$('reelStatus')||$('autoStatus'))
   result.scores.forEach((v,i)=>samples[i].score+=v*4)
  }
  return samples
@@ -138,7 +138,7 @@ function magicReels(raw=''){
  <div id="reelDesk">
  <small>✦　SHORTS / REELS</small><h3>Magic Reels</h3>
  <div class="instantRow"><button class="accent" id="reelImport">Upload & auto-edit</button><button id="reelSong">♫ Choose song</button></div>
- <input type="file" id="reelMusic" accept="${songTypes}" hidden><div id="songIdentity" class="note"></div>
+ <input type="file" id="reelUploadInput" accept="video/*,audio/*" multiple hidden><input type="file" id="reelMusic" accept="${songTypes}" hidden><div id="songIdentity" class="note"></div>
  <div id="reelStyles"><button data-style="pulse">Pulse<small>2s · beat cuts</small></button><button data-style="cinema">Cinema<small>4s · slow zoom</small></button><button data-style="story">Story<small>6s · dialogue</small></button></div>
  <label>Maximum length <select id="reelLen"><option>8</option><option>15</option><option>30</option><option>45</option><option>60</option></select> seconds</label>
  <label>Find moments about<input id="reelTopic" class="wide" maxlength="140" placeholder="Mountains, sunsets, architecture…"></label>
@@ -179,7 +179,10 @@ function magicReels(raw=''){
  $('reelImport').onclick=()=>{
   $('quickLength').value=duration.value;$('songOnly').checked=$('muteSource').checked
   if(bed)bed.gain.gain.value=mixLevel=+level.value/100
-  stop();modal.close();$('autoFiles').click()
+  const config={kind:'one',style,topic:topic.value.trim(),hook:hook.value.trim()==='Beyond the ridge'&&demo?'':hook.value.trim(),mix:+level.value/100,ai:$('reelAI').checked}
+  const input=$('reelUploadInput')
+  input.onchange=()=>{const list=Array.from(input.files);if(!list.length)return;applied=true;stop();modal.close();importMedia(list,true,config)}
+  input.click()
  }
  function volume(){song.volume=level.value/100;$('songValue').textContent=level.value==='0'?'Off':level.value+'%'}
  level.oninput=volume;updateMusic()
