@@ -5,6 +5,7 @@ os.environ['CUTFRAME_CLOUD']='1'
 from fastapi import FastAPI,Request,HTTPException,Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+import backup_api
 import server as engine
 
 TTL=1800
@@ -38,6 +39,7 @@ async def lifespan(app):
         finally:task.cancel()
 
 app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+app.include_router(backup_api.router)
 ORIGIN='https://vishalydv3406-rgb.github.io'
 @app.middleware('http')
 async def guard(request:Request,call_next):

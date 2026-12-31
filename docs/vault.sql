@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS cutframe_backups (handle bytea PRIMARY KEY CHECK(octet_length(handle)=32), payload bytea NOT NULL CHECK(octet_length(payload) BETWEEN 54 AND 262144), created timestamptz NOT NULL DEFAULT now());
