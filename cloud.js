@@ -110,6 +110,10 @@ function cloudPanel(){
     modal.append(video)
     modal.addEventListener('close',()=>{video.pause();URL.revokeObjectURL(video.src);video.remove()},{once:true})
    })
+   const protect=document.createElement('button')
+   protect.textContent='Keep encrypted copies'
+   protect.onclick=()=>mediaSafe(Array.from({length:1+cloudTask.shorts},(_,n)=>[n?'Short '+n:'Master','mp4',()=>remoteCall('/file?short='+n,'GET',null,true)]))
+   box.append(protect)
    for(let i=0;i<=cloudTask.shorts;i++)action(i?'Save Short '+i:'Save MP4',async()=>save(await remoteCall('/file?short='+i,'GET',null,true),'cutframe-'+i+'.mp4'))
   }
   if(state==='uploading'&&!cloudTask.test)action('Resume upload',()=>uploadCloud(false,log))

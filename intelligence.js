@@ -4,12 +4,14 @@ async function workstation(path,data){
  return path==='art'?r.blob():r.json()
 }
 function modelPanel(){
- popup('<h3>Vision & motion</h3><p class="note">Motion cards render on this device from text and shapes. Local vision sends up to 12 stills and caption excerpts to your configured Ollama service. Local image generation uses Stable Diffusion WebUI.</p><textarea class="wide" id="brief" aria-label="Creative direction" maxlength="900"></textarea><div class="matchPanel"><label>Target length in seconds <input type="number" step=".1" min=".1" id="matchLength"></label><button class="accent" id="colorMatch">Match offline</button><p class="note">Describe a visual subject, such as “blue mountains”. Offline matching uses colour, detail and captions. Optional AI downloads model files from Hugging Face and code from jsDelivr. Media is processed in your browser. Allow a few hundred MB and keep this panel open.</p><button id="clipMatch">Download & match with CLIP</button><button id="localTitle">Download & write a title</button><button id="browserPlan">Download & plan with CLIP + headline AI</button><p>Target length sets the initial selection. Instructions such as “speed up the hook” can shorten it further. Review before applying.</p></div><p><button id="visionPlan">Use Ollama</button><button id="generateImage">Use Stable Diffusion</button></p><label>Motion card style <select id="motionStyle"><option>Orbit</option><option>Sunrise</option><option>Blueprint</option></select></label><button class="accent" id="motionClip">Create 4 s clip</button><button id="illustrate">Draw scene from brief</button><p class="note">Try neon city, orange mountain sunset or blue night forest. Procedural artwork runs offline.</p><div id="drawing"></div><p id="modelLog" role="status"></p><a href="https://github.com/vishalydv3406-rgb/cutframe/blob/main/docs/ADVANCED.md" target="_blank" rel="noopener">Setup and limitations ↗</a>')
- const log=$('modelLog'),buttons=['visionPlan','generateImage','motionClip','colorMatch','clipMatch','localTitle','browserPlan','illustrate'].map($)
+ popup('<h3>Vision & motion</h3><p class="note">Motion cards render on this device from text and shapes. Local vision sends up to 12 stills and caption excerpts to your configured Ollama service. Local image generation uses Stable Diffusion WebUI.</p><textarea class="wide" id="brief" aria-label="Creative direction" maxlength="900"></textarea><div class="matchPanel"><label>Target length in seconds <input type="number" step=".1" min=".1" id="matchLength"></label><button class="accent" id="colorMatch">Match offline</button><p class="note">Describe a visual subject, such as “blue mountains”. Offline matching uses colour, detail and captions. Optional AI downloads model files from Hugging Face and code from jsDelivr. Media is processed in your browser. Allow a few hundred MB and keep this panel open.</p><button id="clipMatch">Download & match with CLIP</button><button id="localTitle">Download & write a title</button><button id="browserPlan">Download & plan with CLIP + headline AI</button><p>Target length sets the initial selection. Instructions such as “speed up the hook” can shorten it further. Review before applying.</p></div><p><button id="visionPlan">Use Ollama</button><button id="generateImage">Use Stable Diffusion</button><button id="modelTest">Test workstation models</button></p><label>Motion card style <select id="motionStyle"><option>Orbit</option><option>Sunrise</option><option>Blueprint</option></select></label><button class="accent" id="motionClip">Create 4 s clip</button><button id="illustrate">Draw scene from brief</button><p class="note">Try neon city, orange mountain sunset or blue night forest. Procedural artwork runs offline.</p><div id="drawing"></div><p id="modelLog" role="status"></p><a href="https://github.com/vishalydv3406-rgb/cutframe/blob/main/docs/ADVANCED.md" target="_blank" rel="noopener">Setup and limitations ↗</a>')
+ const log=$('modelLog'),buttons=['visionPlan','generateImage','motionClip','colorMatch','clipMatch','localTitle','browserPlan','illustrate','modelTest'].map($)
  $('brief').value=demo?'blue mountains':promptBox.value
  $('matchLength').value=Math.max(.1,Math.min(480,Math.floor(total()*4)/10))
- const idle=busy=>buttons.forEach((b,i)=>b.disabled=busy||i<2&&!onWorkstation)
+ const idle=busy=>buttons.forEach((b,i)=>b.disabled=busy||(i<2||i===8)&&!onWorkstation)
  idle(false)
+ buttons[8].hidden=!onWorkstation
+ buttons[8].onclick=async()=>{idle(true);try{await checkLocalAI(log)}finally{idle(false)}}
  if(!onWorkstation)log.textContent='Ollama and Stable Diffusion require a local workstation. Browser models and motion cards are available here.'
  async function launch(fn){
   const text=$('brief').value.trim()
@@ -82,4 +84,31 @@ async function motionCard(text,log,image=null){
  for(const [label,fn] of [['Save clip',()=>save(file,file.name)],['Import clip',()=>{modal.close();ingest([file])}]]){
   let b=document.createElement('button');b.textContent=label;b.onclick=fn;log.append(b)
  }
+}
+
+async function checkLocalAI(log){
+ const report=[]
+ const shots=['#d72432','#1654ff'].map(color=>{
+  const c=document.createElement('canvas');c.width=320;c.height=180
+  const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,320,180)
+  return {text:'',jpeg:c.toDataURL('image/jpeg').split(',')[1]}
+ })
+ log.textContent='Ollama · checking two synthetic frames…'
+ try{
+  const plan=await workstation('vision',{shots,prompt:'Keep only the solid blue shot. Return its single zero-based shot ID. All other options false.'})
+  report.push(plan.order.length===1&&plan.order[0]===1?'Ollama selected the blue frame.':'Ollama replied but missed the blue frame.')
+ }catch(e){report.push('Ollama · '+e.message)}
+ if(!modal.open||!log.isConnected)return
+ log.textContent=report.join(' ')+' Testing image generation…'
+ try{
+  const image=await createImageBitmap(await workstation('art',{prompt:'A single blue mountain at sunrise, graphic landscape, no people, no text'}))
+  report.push('Diffusion decoded a '+image.width+' × '+image.height+' image. Inspect the preview.')
+  if(modal.open&&log.isConnected){
+   const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height
+   canvas.style.width='100%';canvas.getContext('2d').drawImage(image,0,0)
+   $('drawing').replaceChildren(canvas)
+  }
+  image.close()
+ }catch(e){report.push('Diffusion · '+e.message)}
+ log.textContent=report.join(' ')
 }

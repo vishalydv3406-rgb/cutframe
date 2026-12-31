@@ -1,0 +1,15 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict')
+const ctx=vm.createContext({Blob,crypto,TextEncoder,TextDecoder})
+for(const file of ['archive.js','media-safe.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx)
+;(async()=>{
+ const data=new Blob(['first',new Uint8Array(8388603),'last']),parts=[],out=[],p='test only passphrase'
+ await ctx.streamMedia(data,p,'mp4',v=>parts.push(v))
+ const file=new Blob(parts)
+ assert.equal((await ctx.mediaHeader(file)).type,'mp4')
+ await ctx.streamMedia(file,p,null,v=>out.push(v))
+ assert.deepEqual(await data.arrayBuffer(),await new Blob(out).arrayBuffer())
+ await assert.rejects(ctx.streamMedia(file,'a different passphrase',null,()=>{}))
+ await assert.rejects(ctx.mediaHeader(file.slice(0,-1)))
+ await assert.rejects(ctx.streamMedia(new Blob([parts[0],parts[2],parts[1],parts[3]]),p,null,()=>{}))
+ console.log('PASS encrypted media round trip, wrong passphrase, reordered and incomplete files')
+})()

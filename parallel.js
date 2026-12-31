@@ -118,6 +118,7 @@ function parallelPanel(){
     const state=await nodeRequest(i)
     log[i]((batchJobs[i]?.test?'Test · ':'')+state.state+' · '+state.done+'/'+state.total+' clips · '+(state.renderSeconds??0)+' s '+(state.error||''))
     if(['rendering','queued'].includes(state.state))again=true
+    if(state.state==='complete')button(downloads[i],i?'Protect Shorts':'Protect master',()=>mediaSafe((i?[1,2,3]:[0]).map(n=>[n?'Short '+n:'Master','mp4',()=>nodeRequest(i,'/file?short='+n)])))
     if(state.state==='complete')for(const n of i?[1,2,3]:[0]){
      const name=n?'Short '+n:'Master'
      button(downloads[i],'Save '+name,async()=>save(await nodeRequest(i,'/file?short='+n),name+'.mp4'))

@@ -107,7 +107,8 @@ async function preciseRender(){
    draw()
   },audio)
   if(run!==token)return
-  popup('<h3>Frame export</h3><button id="exactSave" class="accent">Save WebM</button>')
+  popup('<h3>Frame export</h3><button id="safeFrame">Encrypt video</button><button id="exactSave" class="accent">Save WebM</button>')
+  $('safeFrame').onclick=()=>mediaSafe([['Master','webm',()=>blob]])
   $('exactSave').onclick=()=>save(blob,'cutframe.webm')
   await checkRecording(blob,duration,$('exactSave'))
   return blob

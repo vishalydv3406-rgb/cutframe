@@ -309,7 +309,7 @@ async function record(shorts=false){
  }
  }catch(e){msg('Export failed · '+e.message)}
  finally{halt();recording=false;$('app').inert=false;$('stop').hidden=true;ratio.selectedIndex=r;cuts=old;seek(previous);aspect();render();draw()}
- if(results.length){popup('<h3>Browser recording</h3><small>Review playback before publishing. Use the local FFmpeg queue for tighter timing.</small>');results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):i?'Short '+i:'master')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.'+ext);modal.append(el);checkRecording(b,expected[i],el)})}
+ if(results.length){popup('<h3>Browser recording</h3><small>Review playback before publishing. Use the local FFmpeg queue for tighter timing.</small><button id="safeRecording">Encrypt videos</button>');$('safeRecording').onclick=()=>mediaSafe(results.map((v,i)=>[shorts?'Short '+(i+1):i?'Short '+i:'Master',ext,()=>v]));results.forEach((b,i)=>{let el=document.createElement('button');el.textContent='Save '+(shorts?'Short '+(i+1):i?'Short '+i:'master')+' · '+(b.size<1e6?Math.ceil(b.size/1000)+' KB':(b.size/1e6).toFixed(1)+' MB');el.onclick=()=>save(b,'cutframe-'+(i+1)+'.'+ext);modal.append(el);checkRecording(b,expected[i],el)})}
  return results[0]
 }
 document.onkeydown=e=>{
