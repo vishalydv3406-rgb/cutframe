@@ -3,14 +3,15 @@ let bed=null,logoArt=null,logoSize=22,mixLevel=.18
 function clearBed(){
  if(!bed)return
  bed.track.pause();bed.node.disconnect();bed.gain.disconnect()
- URL.revokeObjectURL(bed.track.src);bed=null
+ URL.revokeObjectURL(bed.track.src);bed=null;refreshSong()
 }
 function clearLayers(){clearBed();logoArt=null}
 async function syncBed(t){
  if(!bed)return
  const {track}=bed
  if(!Number.isFinite(track.duration)||!track.duration)throw Error('Audio is still loading.')
- if(track.paused||Math.abs(track.currentTime-t%track.duration)>.15)track.currentTime=t%track.duration
+ t=(t+(bed.offset||0))%track.duration
+ if(track.paused||Math.abs(track.currentTime-t)>.09)track.currentTime=t
  await track.play()
 }
 function paintLogo(w,h){
@@ -30,18 +31,12 @@ function layerPanel(){
  $('logoSize').oninput=e=>{logoSize=+e.target.value;draw()}
  $('clearMusic').onclick=()=>{clearBed();$('musicFile').value='';$('musicName').textContent='No soundtrack'}
  $('clearLogo').onclick=()=>{logoArt=null;$('logoFile').value='';draw()}
- $('musicFile').onchange=e=>{
-  let input=e.target,file=input.files[0];if(!file)return
-  ctx??=new AudioContext();bus??=ctx.createMediaStreamDestination()
-  let track=new Audio(URL.createObjectURL(file));track.loop=true
-  track.onerror=()=>{URL.revokeObjectURL(track.src);if(input.isConnected)alert('Unsupported audio file.')}
-  track.onloadedmetadata=()=>{
-   if(!input.isConnected||file!==input.files[0]||!Number.isFinite(track.duration)){URL.revokeObjectURL(track.src);return}
-   clearBed()
-   let gain=ctx.createGain(),node=ctx.createMediaElementSource(track)
-   node.connect(gain);gain.connect(bus);gain.connect(ctx.destination);gain.gain.value=mixLevel
-   bed={track,node,gain,name:file.name};$('musicName').textContent=file.name
-  }
+ $('musicFile').onchange=async e=>{
+  const input=e.target,file=input.files[0]
+  if(!file)return
+  try{await setSoundtrack(file,()=>modal.open&&input.isConnected)
+   if(input.isConnected){$('musicName').textContent=bed.name;$('mixLevel').value=mixLevel*100}
+  }catch(e){alert(e.message)}
  }
  $('logoFile').onchange=async e=>{
   let input=e.target,file=input.files[0];if(!file)return

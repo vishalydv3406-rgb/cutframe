@@ -83,7 +83,7 @@ function welcome(){
 function enter(){cancelAnimationFrame(heroFrame);$('hero').hidden=true;$('app').hidden=false;window.scrollTo(0,0)}
 $('trial').onsubmit=e=>{e.preventDefault();enter();promptBox.value=$('trial').querySelector('input').value;plan(promptBox.value)}
 $('hero').ondragover=e=>e.preventDefault()
-$('hero').ondrop=e=>{e.preventDefault();enter();ingest([...e.dataTransfer.files])}
+$('hero').ondrop=e=>{e.preventDefault();enter();importMedia([...e.dataTransfer.files],true)}
 function addMarker(){
  let label=prompt('Marker name');if(!label?.trim())return
  let at=pos-start(idx)

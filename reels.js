@@ -91,7 +91,7 @@ function reelPlan(list,samples,options){
  return {clips:result,shots}
 }
 async function reelSamples(list,style,topic,ai,report,active){
- const unit=style==='pulse'?2:style==='story'?6:4
+ const unit=style==='pulse'?(bed?.bpm?240/bed.bpm:2):style==='story'?6:4
  const d=span(list),step=Math.max(unit,Math.ceil(d/(ai?36:90)/unit)*unit)
  const samples=[],images=[],canvas=document.createElement('canvas')
  canvas.width=192;canvas.height=108
@@ -115,8 +115,10 @@ async function reelSamples(list,style,topic,ai,report,active){
   }
   previous=pixels
   const text=cues.filter(q=>q.a<at+len&&q.b>at).map(q=>q.text).join(' ').slice(0,360)
-  const quiet=a.analysis?.quiet?.some(([start,end])=>t>=start&&t<end)
-  const score=detail/26000+change/360000+Math.min(.4,text.length/140)+(/[?!]|\b(how|why|secret|mistake)\b/i.test(text)?.45:0)+(topic?sampleScore(pixels,topic.toLowerCase(),text):0)-(quiet?1:0)-(len<unit*.7?.5:0)
+  const sound=pool[clip.id].analysis
+  const quiet=sound?.quiet?.some(([start,end])=>clip.a>=start&&clip.a<end)
+  const energy=sound?.peaks?.[Math.floor(clip.a*20)]||0
+  const score=energy*.45+detail/26000+change/360000+Math.min(.4,text.length/140)+(/[?!]|\b(how|why|secret|mistake)\b/i.test(text)?.45:0)+(topic?sampleScore(pixels,topic.toLowerCase(),text):0)-(quiet?1:0)-(len<unit*.7?.5:0)
   samples.push({at,len,score,text})
   if(ai)images.push({jpeg:canvas.toDataURL('image/jpeg',.82).split(',')[1],text})
   if(samples.length%5===0)await new Promise(r=>setTimeout(r,0))
@@ -135,14 +137,17 @@ function magicReels(raw=''){
  <div id="reelPhone"><canvas id="reelView" width="360" height="640"></canvas><span>9:16　•　720p</span></div>
  <div id="reelDesk">
  <small>✦　SHORTS / REELS</small><h3>Magic Reels</h3>
+ <div class="instantRow"><button class="accent" id="reelImport">Upload & auto-edit</button><button id="reelSong">♫ Choose song</button></div>
+ <input type="file" id="reelMusic" accept="${songTypes}" hidden><div id="songIdentity" class="note"></div>
  <div id="reelStyles"><button data-style="pulse">Pulse<small>2s · beat cuts</small></button><button data-style="cinema">Cinema<small>4s · slow zoom</small></button><button data-style="story">Story<small>6s · dialogue</small></button></div>
  <label>Maximum length <select id="reelLen"><option>8</option><option>15</option><option>30</option><option>45</option><option>60</option></select> seconds</label>
  <label>Find moments about<input id="reelTopic" class="wide" maxlength="140" placeholder="Mountains, sunsets, architecture…"></label>
  <label>Opening text<input id="reelHook" class="wide" maxlength="72" placeholder="Keep the original captions"></label>
  <label><input type="checkbox" id="reelAI"> Match with CLIP · optional model download</label>
  <p class="note">Local ranking uses visual detail, changes and available captions. Add a transcript in Audio lab for speech. Word highlights use estimated timing.</p>
- <div id="songMix"><button id="songListen">▶ Lift</button><span>120 BPM</span><input type="range" min="0" max="100" aria-label="Song volume" id="songLevel"><output id="songValue"></output></div>
- <button class="accent wide" id="makeReel">✦ Build my Reel</button>
+ <div id="songMix"><button id="songListen">▶ Lift</button><span id="songTempo">120 BPM</span><input type="range" min="0" max="100" aria-label="Song volume" id="songLevel"><output id="songValue"></output></div>
+ <label><input type="checkbox" id="muteSource"> Mute camera audio</label>
+ <button class="accent wide" id="makeReel">✦ Auto-edit & preview</button>
  <div role="status" id="reelStatus"></div><div id="reelStrip"></div>
  <div id="reelCommit" hidden><input type="range" id="reelSeek" min="0" step=".05" value="0" class="wide" aria-label="Preview position"><button class="accent" id="reelApply">Apply & play</button><button id="reelExport">Apply & export</button></div>
  </div></div>`)
@@ -150,18 +155,34 @@ function magicReels(raw=''){
  const active=()=>root.isConnected&&modal.open
  const level=$('songLevel'),listen=$('songListen'),hook=$('reelHook'),duration=$('reelLen'),topic=$('reelTopic')
  let style=/cinema/i.test(raw)?'cinema':/story|podcast|dialogue/i.test(raw)?'story':'pulse',plan=null,revision=0
- const song=new Audio('lift.mp3');song.loop=true;song.preload='none'
- const stop=()=>{song.pause();listen.textContent='▶ Lift'}
+ const song=new Audio();song.loop=true;song.preload='none'
+ const stop=()=>{song.pause();listen.textContent='▶ Listen'}
  let applied=false
- modal.addEventListener('close',()=>{stop();if(!applied&&!playing&&!recording)seek(pos)},{once:true})
- listen.onclick=async()=>{if(!song.paused)return stop();try{await song.play();listen.textContent='Ⅱ Lift'}catch{status.textContent='Unable to play Lift.'}}
- duration.value=raw.match(/\b(8|15|30|45|60)\s*[- ]?s/i)?.[1]||'15'
+ modal.addEventListener('close',()=>{stop();song.removeAttribute('src');if(!applied&&!playing&&!recording)seek(pos)},{once:true})
+ listen.onclick=async()=>{if(!song.paused)return stop();try{song.currentTime=bed?.offset||0;await song.play();listen.textContent='Ⅱ Pause'}catch{status.textContent='Unable to play song.'}}
+ duration.value=raw.match(/\b(8|15|30|45|60)\s*[- ]?s/i)?.[1]||$('quickLength').value
  topic.value=raw.match(/(?:about|featuring|showing)\s+(.+)/i)?.[1]?.slice(0,140)||''
  hook.value=demo?'Beyond the ridge':''
- level.value=bed||/no music|without music|silent/i.test(raw)?0:Math.round(100*(cuts[0].reelMix??(demo?.65:.22)))
- if(bed){level.disabled=listen.disabled=true;listen.textContent='Your track'}
+ const updateMusic=()=>{
+  stop();song.src=bed?.track.src||'lift.mp3'
+  $('songIdentity').textContent=bed?.name||'Lift · built-in song'
+  $('songTempo').textContent=bed?(bed.bpm?'≈ '+bed.bpm+' BPM':'Custom'):'120 BPM'
+  level.value=/no music|without music|silent/i.test(raw)?0:Math.round(100*(bed?mixLevel:cuts[0].reelMix??(demo?.65:.22)))
+  volume()
+ }
+ $('reelSong').onclick=()=>$('reelMusic').click()
+ $('reelMusic').onchange=async e=>{
+  const input=e.target,file=input.files[0];input.value='';if(!file)return
+  stop();status.textContent='Reading your song…'
+  try{await setSoundtrack(file,active);if(active()){updateMusic();choose()}}catch(e){status.textContent=e.message}
+ }
+ $('reelImport').onclick=()=>{
+  $('quickLength').value=duration.value;$('songOnly').checked=$('muteSource').checked
+  if(bed)bed.gain.gain.value=mixLevel=+level.value/100
+  stop();modal.close();$('autoFiles').click()
+ }
  function volume(){song.volume=level.value/100;$('songValue').textContent=level.value==='0'?'Off':level.value+'%'}
- level.oninput=volume;volume()
+ level.oninput=volume;updateMusic()
  async function preview(time=0){
   const tick=++revision
   const list=plan?.clips||cuts
@@ -193,6 +214,8 @@ function magicReels(raw=''){
   const blocked=Array.from(controls).filter(c=>!c.disabled)
   blocked.forEach(c=>c.disabled=true)
   try{
+   await analyzeSources(cuts,active,t=>status.textContent=t)
+   if(!active())return
    const samples=await reelSamples(cuts,style,topic.value.trim(),$('reelAI').checked,t=>status.textContent=t,active)
    if(!active())return
    plan=reelPlan(cuts,samples,{style,hook:hook.value.trim(),seconds:+duration.value,mix:+level.value/100})
@@ -213,10 +236,11 @@ function magicReels(raw=''){
  }
  function apply(playNow){
   if(!plan||!active())return
-  const clips=plan.clips.map(c=>({...c,reelMix:+level.value/100}))
+  if(bed)bed.gain.gain.value=mixLevel=+level.value/100
+  const clips=plan.clips.map(c=>({...c,reelMix:bed?0:+level.value/100,vol:$('muteSource').checked?0:c.vol}))
   applied=true;stop();modal.close();if(original)compareGrade()
   edit(()=>{cuts=clips;ratio.selectedIndex=1},0);aspect()
-  msg('Magic Reel · '+total().toFixed(1)+' s · '+style+' · '+(hasLift()?'Lift':'no preset song')+'. Undo restores your edit.')
+  msg('Magic Reel · '+total().toFixed(1)+' s · '+style+' · '+(bed?.name||(hasLift()?'Lift':'music off'))+'. Undo restores your edit.')
   if(playNow)toggle();else exportsMenu()
  }
  $('reelApply').onclick=()=>apply(true);$('reelExport').onclick=()=>apply(false)

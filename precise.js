@@ -66,7 +66,7 @@ async function exactEncode(canvas,duration,paint,audio=null){
 async function mixOffline(duration){
  const ids=[...new Set(cuts.filter(c=>c.vol&&!pool[c.id].silent&&!pool[c.id].art).map(c=>c.id))]
  if(!ids.length&&!bed&&!hasLift())return null
- if(ids.reduce((t,i)=>t+pool[i].duration,bed?.track.duration||0)>360)throw Error('Use FFmpeg for over six minutes of source audio.')
+ if(ids.reduce((t,i)=>t+pool[i].duration,0)>360)throw Error('Use FFmpeg for over six minutes of source audio.')
  const off=new OfflineAudioContext(2,Math.ceil(duration*48000),48000),buffers=new Map()
  for(const i of ids)buffers.set(i,await off.decodeAudioData(await pool[i].file.arrayBuffer()))
  const add=(buffer,vol,rate,at,offset,d,loop)=>{
@@ -76,7 +76,7 @@ async function mixOffline(duration){
  }
  let t=0
  for(const c of cuts){if(c.vol&&buffers.has(c.id))add(buffers.get(c.id),c.vol,c.rate,t,c.a,lengthOf(c),false);t+=lengthOf(c)}
- if(bed)add(await off.decodeAudioData(await (await fetch(bed.track.src)).arrayBuffer()),mixLevel,1,0,0,duration,true)
+ if(bed)add(bed.decoded,mixLevel,1,0,bed.offset%bed.decoded.duration,duration,true)
  if(hasLift()){
   const track=await loadLift()
   let cursor=0

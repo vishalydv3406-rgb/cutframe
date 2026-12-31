@@ -103,6 +103,7 @@ async function toggle(rec=null){
  }catch(e){if(token===run){halt();msg(e.message)}}
 }
 function render(){
+ if($('autoResult'))$('autoResult').hidden=true
  undo.disabled=!past.length;redo.disabled=!future.length
  $('status').textContent=cuts.length+(cuts.length===1?' clip　·　':' clips　·　')+total().toFixed(2)+' s　·　'+view.width+' × '+view.height
  let a=pool[cuts[idx].id];info.textContent=a.name+' · '+a.cues.length+' cues'
@@ -111,6 +112,7 @@ function render(){
  $('scale').onclick=e=>seek((e.clientX-tracks.getBoundingClientRect().left)/tracks.clientWidth*total())
  if(typeof pins==="function")pins()
  const fullDuration=total()
+ if(cuts[0]?.autoSummary){$('autoResult').hidden=false;$('autoSummary').textContent=total().toFixed(1)+' s · '+cuts.length+' clips · '+(bed?.name||(hasLift()?'Lift':'original audio'))}
  if(delivery(cuts))$('status').textContent+=' · Master + 3 Shorts'
  for(let j=0;j<4;j++){
  let lane=document.createElement('div');lane.className='lane';tracks.insertBefore(lane,$('needle'))
@@ -119,7 +121,7 @@ function render(){
  d.className='block '+['',o?'':'empty',c.vol?'sound':'empty',c.text||a.cues.length?'sub':'empty'][j]+(i===idx&&!j?' selected':'')
  d.style.width=100*lengthOf(c)/fullDuration+'%'
  if(!j)d.style.backgroundImage='linear-gradient(#0009,transparent),url('+a.pic+')'
- d.textContent=[a.name+(c.rate!==1?' ×'+c.rate:''),o?.name||'＋',(reelLevel(c)?'♫ Lift · ':'')+(c.vol?(demo?'Demo':'Audio ×'+c.vol):'Muted'),c.text||(a.cues.length?'SRT':'＋')][j]
+ d.textContent=[a.name+(c.rate!==1?' ×'+c.rate:''),o?.name||'＋',(bed?'♫ '+bed.name+' · ':reelLevel(c)?'♫ Lift · ':'')+(c.vol?(demo?'Demo':'Audio ×'+c.vol):'Muted'),c.text||(a.cues.length?'SRT':'＋')][j]
  if(j===2&&!recording)waveform(d,c)
  d.title=d.textContent;d.onclick=e=>{
  let t=(e.clientX-tracks.getBoundingClientRect().left)/tracks.clientWidth*total()
@@ -180,7 +182,7 @@ async function ingest(list,replace=false,expected=null){
   try{validateProject(expected,added,false)}
   catch{added.forEach(release);throw Error('Video metadata does not match this archive.')}
  }
- if(demo||replace){clearLayers();pool.forEach(release);remember=false;versions=[];lastSaved="";projectId=projectName="";$("session").textContent="Local session";cuts=[];pool=[];past=[];future=[];demo=false;mode.textContent='Local footage';$('title').textContent='My edit';hint.textContent='Hover to append or overlay footage. Save your timeline from Project before closing.'}
+ if(demo||replace){if(replace)clearLayers();pool.forEach(release);remember=false;versions=[];lastSaved="";projectId=projectName="";$("session").textContent="Local session";cuts=[];pool=[];past=[];future=[];demo=false;mode.textContent='Local footage';$('title').textContent='My edit';hint.textContent='Hover to append or overlay footage. Save your timeline from Project before closing.'}
  pool.push(...added);binView()
  let append=()=>added.forEach(a=>cuts.push(clip(a.id)))
  if(cuts.length)edit(append,cuts.length);else{append();seek(0)}
@@ -188,7 +190,10 @@ async function ingest(list,replace=false,expected=null){
  if(!replace)await keepFiles();return true
  }finally{importing=false;files.value='';$('app').inert=false}
 }
-files.onchange=()=>ingest([...files.files]);library.ondragover=e=>e.preventDefault();library.ondrop=e=>{e.preventDefault();ingest([...e.dataTransfer.files])}
+files.onchange=()=>importMedia([...files.files])
+$('autoFiles').onchange=e=>{const list=[...e.target.files];e.target.value='';importMedia(list,true)}
+library.ondragover=e=>e.preventDefault()
+library.ondrop=e=>{e.preventDefault();importMedia([...e.dataTransfer.files],true)}
 srt.onchange=async()=>{
  let a=pool[cuts[idx].id],raw=await srt.files[0].text(),sec=s=>s.replace(',','.').split(':').reduce((n,x)=>n*60+Number(x),0)
  let cues=raw.trim().split(/\r?\n\s*\r?\n/).flatMap(p=>{
