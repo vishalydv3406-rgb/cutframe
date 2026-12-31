@@ -1,5 +1,6 @@
 # CutFrame AI
 
+[Open Magic Reels](https://vishalydv3406-rgb.github.io/cutframe/#reels) · Build a vertical highlight, preview Lift and apply the edit to your timeline. Browser export preserves music and animated captions.
 [Voice benchmark](https://vishalydv3406-rgb.github.io/cutframe/speaker-check.html) · [Portable backups and split exports](docs/ADVANCED.md#portable-recovery-and-independent-render-tasks) · [Optional Docker AI setup](docs/ADVANCED.md#optional-container-setup-for-both-workstation-models)
 
 [Interactive project slides](https://vishalydv3406-rgb.github.io/cutframe/projects.html) · [Review a six-step plan](https://vishalydv3406-rgb.github.io/cutframe/#agent) · [Implementation, measurements and limitations](docs/BLUEPRINT.md)

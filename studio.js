@@ -145,7 +145,7 @@ function split(){
 function move(n){if(cuts[idx+n])edit(()=>cuts.splice(idx+n,0,...cuts.splice(idx,1)),idx+n)}
 function removeClip(){if(cuts.length>1)edit(()=>cuts.splice(idx,1));else msg('Keep at least one clip on the timeline.')}
 function zoom(n){mag=Math.min(15,Math.max(1,mag+n));level.textContent=mag*100+'%';render();draw()}
-function aspect(){let i=ratio.selectedIndex;view.width=[1280,720,720][i];view.height=[720,1280,720][i];view.style.aspectRatio=view.width+'/'+view.height;draw()}
+function aspect(){let i=ratio.selectedIndex;view.width=[1280,720,720][i];view.height=[720,1280,720][i];view.style.aspectRatio=view.width+'/'+view.height;render();draw()}
 function screenView(){view.requestFullscreen()}
 function popup(html){halt();modal.innerHTML='<button style="float:right" onclick="modal.close()">✕</button>'+html;modal.showModal()}
 function caption(){let s=prompt('Caption for this clip. Clear to use SRT.',cuts[idx].text);if(s!==null)edit(()=>cuts[idx].text=s)}
