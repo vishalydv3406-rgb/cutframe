@@ -55,7 +55,9 @@ async function exactEncode(canvas,duration,paint,audio=null){
     for(let ch=0;ch<2;ch++)data.set(audio.getChannelData(ch).subarray(i,i+960),960*ch)
     const a=new AudioData({format:'f32-planar',numberOfChannels:2,sampleRate:48000,numberOfFrames:960,timestamp:Math.round(i/48000*1e6),data})
     try{ae.encode(a)}finally{a.close()}
-    if(ae.encodeQueueSize>100)await ae.flush()
+    // Mid-stream flush pads Opus packets and shifts the music by 20 ms per batch.
+    while(ae.encodeQueueSize>100&&!error)await new Promise(done=>setTimeout(done,5))
+    if(error)throw error
    }
    await ae.flush()
   }finally{if(ae.state!=='closed')ae.close()}
